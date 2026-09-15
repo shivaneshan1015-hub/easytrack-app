@@ -460,17 +460,27 @@ function OwnerDashboard() {
   async function loadShopPrices(shopId) {
     setPricingShopId(shopId);
     if (!shopId) { setShopPricingRows([]); return; }
+    
+    // Fetch active master products directly to avoid stale/empty local state
+    const { data: latestProds } = await supabase
+      .from('products')
+      .select('id, name, unit_price, is_active')
+      .eq('is_active', true)
+      .order('name', { ascending: true });
+
+    const activeList = (latestProds && latestProds.length > 0)
+      ? latestProds
+      : productsCatalog.filter(p => p.is_active);
+
     const { data: overrides } = await supabase.from('shop_product_prices').select('id, product_id, price').eq('shop_id', shopId);
     const overrideMap = (overrides || []).reduce((m, o) => { m[o.product_id] = o; return m; }, {});
-    const rows = productsCatalog
-      .filter(p => p.is_active)
-      .map(p => ({
-        productId: p.id,
-        name: p.name,
-        mrp: p.unit_price,
-        overrideId: overrideMap[p.id]?.id || null,
-        price: overrideMap[p.id] ? parseFloat(overrideMap[p.id].price) : p.unit_price,
-      }));
+    const rows = activeList.map(p => ({
+      productId: p.id,
+      name: p.name,
+      mrp: p.unit_price,
+      overrideId: overrideMap[p.id]?.id || null,
+      price: overrideMap[p.id] ? parseFloat(overrideMap[p.id].price) : p.unit_price,
+    }));
     setShopPricingRows(rows);
   }
 

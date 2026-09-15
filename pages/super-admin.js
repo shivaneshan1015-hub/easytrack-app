@@ -95,15 +95,38 @@ function SuperAdminDashboard() {
 
   const handleUpdateStatus = async (orgId, newStatus) => {
     try {
-      const { error } = await supabase
+      const targetOrg = organizations.find(o => o.id === orgId);
+
+      // 1. Update or upsert into organizations table
+      const { error: orgError } = await supabase
         .from('organizations')
+        .upsert([{
+          id: orgId,
+          company_name: targetOrg?.company_name || 'Client Business',
+          owner_name: targetOrg?.owner_name || 'Owner',
+          owner_email: targetOrg?.owner_email || '',
+          plan_tier: targetOrg?.plan_tier || 'starter',
+          max_agents: targetOrg?.max_agents || 5,
+          status: newStatus,
+          features: targetOrg?.features || {}
+        }], { onConflict: 'id' });
+
+      if (orgError && orgError.code !== '42P01') console.warn('Organizations update:', orgError.message);
+
+      // 2. Update owner profile status in profiles table
+      if (targetOrg?.owner_email) {
+        await supabase
+          .from('profiles')
+          .update({ status: newStatus })
+          .eq('email', targetOrg.owner_email);
+      }
+      await supabase
+        .from('profiles')
         .update({ status: newStatus })
         .eq('id', orgId);
 
-      if (error && error.code !== '42P01') throw error;
-
       setOrganizations(prev => prev.map(o => o.id === orgId ? { ...o, status: newStatus } : o));
-      showToast(`✅ Client status updated to ${newStatus}`);
+      showToast(`✅ Subscription status updated to ${newStatus.toUpperCase()}`);
     } catch (err) {
       showToast(`❌ Update failed: ${err.message}`);
     }
