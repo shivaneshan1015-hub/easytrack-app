@@ -122,12 +122,7 @@ export default function LoginPage() {
 
           {/* Logo & Brand Bar */}
           <div className="relative z-10 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center font-black text-slate-950 text-xl shadow-lg shadow-emerald-500/20">
-                ET
-              </div>
-              <span className="text-2xl font-bold tracking-tight text-white">Easy<span className="text-emerald-400">Track</span></span>
-            </div>
+            <Logo variant="dark" height={52} showTagline={true} />
             <span className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-800/80 text-slate-300 border border-slate-700/60">
               Enterprise v2.5
             </span>
@@ -180,9 +175,8 @@ export default function LoginPage() {
         <div className="w-full md:w-[480px] lg:w-[540px] bg-slate-900/90 flex flex-col justify-between p-6 sm:p-10 lg:p-12 relative">
           
           <div className="flex items-center justify-between mb-8">
-            <div className="md:hidden flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center font-black text-slate-950 text-sm">ET</div>
-              <span className="font-bold text-white">EasyTrack</span>
+            <div className="md:hidden">
+              <Logo variant="dark" height={36} showTagline={false} />
             </div>
             <div className="ml-auto">
               <LanguageSwitcher />

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
+import Logo from '../components/Logo';
 
 export default function LandingPage() {
   const router = useRouter();
@@ -35,15 +36,10 @@ export default function LandingPage() {
       {/* Header / Navbar */}
       <nav className="relative z-10 max-w-7xl mx-auto px-6 py-5 flex items-center justify-between border-b border-slate-800/60 backdrop-blur-md">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center font-black text-slate-950 text-xl shadow-lg shadow-emerald-500/20">
-            ET
-          </div>
-          <div>
-            <span className="text-xl font-bold tracking-tight text-white">Easy<span className="text-emerald-400">Track</span></span>
-            <span className="hidden sm:inline-block ml-2 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
-              v2.5 Enterprise
-            </span>
-          </div>
+          <Logo variant="dark" height={44} showTagline={true} />
+          <span className="hidden sm:inline-block text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
+            v2.5 Enterprise
+          </span>
         </div>
 
         <div className="flex items-center gap-4">
