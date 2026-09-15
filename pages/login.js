@@ -44,10 +44,8 @@ export default function LoginPage() {
             role: 'owner'
           }]);
           if (data.session) {
-            // Email confirmation disabled — session is active, go straight to dashboard
             router.push('/dashboard');
           } else {
-            // Email confirmation required — tell the user to check their inbox
             setForgotMessage(`✅ Account created! Check your inbox at ${email} to confirm and activate your account.`);
           }
         }
@@ -106,78 +104,127 @@ export default function LoginPage() {
   return (
     <>
       <Head>
-        <title>EasyTrack — Sign In</title>
+        <title>EasyTrack — Sign In to Platform</title>
         <link
-          href="https://fonts.googleapis.com/css2?family=Syne:wght@600;800&family=DM+Sans:wght@400;500&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
-        <style>{`
-          @media (max-width: 767px) {
-            .et-root { flex-direction: column !important; }
-            .et-brand { display: none !important; }
-            .et-form-panel {
-              width: 100% !important;
-              min-height: 100vh;
-              padding: 48px 24px !important;
-              justify-content: flex-start !important;
-              padding-top: 64px !important;
-            }
-          }
-        `}</style>
       </Head>
 
-      <div style={styles.root} className="et-root">
-        {/* Left panel */}
-        <div style={styles.brandPanel} className="et-brand">
-          <div style={styles.brandInner}>
-            <div style={{ marginBottom: 36 }}>
-              <Logo variant="dark" height={56} />
+      <div className="min-h-screen bg-slate-950 text-slate-100 font-sans flex flex-col md:flex-row antialiased selection:bg-emerald-500 selection:text-slate-950">
+        
+        {/* Left Branding Panel */}
+        <div className="hidden md:flex flex-1 relative bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 p-12 lg:p-16 flex-col justify-between overflow-hidden border-r border-slate-800/80">
+          
+          {/* Decorative Glow Elements */}
+          <div className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+          <div className="absolute bottom-0 right-0 translate-x-1/3 translate-y-1/3 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+          {/* Logo & Brand Bar */}
+          <div className="relative z-10 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center font-black text-slate-950 text-xl shadow-lg shadow-emerald-500/20">
+                ET
+              </div>
+              <span className="text-2xl font-bold tracking-tight text-white">Easy<span className="text-emerald-400">Track</span></span>
             </div>
-            <h1 style={styles.tagline}>
-              Distribution<br />
-              <em style={{ fontStyle: 'italic', opacity: 0.7 }}>made</em>{' '}
-              <span style={{ color: '#4ade80' }}>simple.</span>
+            <span className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-800/80 text-slate-300 border border-slate-700/60">
+              Enterprise v2.5
+            </span>
+          </div>
+
+          {/* Hero Highlight */}
+          <div className="relative z-10 max-w-lg my-auto space-y-6">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-xs font-medium text-emerald-400">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              Field Sales & Distribution Platform
+            </div>
+
+            <h1 className="text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight">
+              Distribution & Field Operations <span className="bg-gradient-to-r from-emerald-400 to-teal-300 bg-clip-text text-transparent">Made Simple.</span>
             </h1>
-            <p style={styles.subTagline}>
-              Manage routes, agents, invoices &amp; collections — built for
-              distributors across India.
+
+            <p className="text-slate-400 text-base leading-relaxed">
+              Manage van load batch tracking, field agent route plans, automated credit limits, and real-time sales invoicing with offline auto-syncing.
             </p>
-            <div style={styles.pillRow}>
-              {['Route Mapping', 'Live Tracking', 'Smart Invoicing', 'Ledger Reports'].map((f) => (
-                <span key={f} style={styles.pill}>{f}</span>
-              ))}
+
+            {/* Feature Pills Grid */}
+            <div className="grid grid-cols-2 gap-3 pt-4">
+              <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-md flex items-center gap-3">
+                <span className="text-lg">📶</span>
+                <span className="text-xs font-medium text-slate-300">Offline Auto-Sync</span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-md flex items-center gap-3">
+                <span className="text-lg">🚚</span>
+                <span className="text-xs font-medium text-slate-300">Van Load Expiry</span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-md flex items-center gap-3">
+                <span className="text-lg">🗺️</span>
+                <span className="text-xs font-medium text-slate-300">Beat Route Maps</span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 backdrop-blur-md flex items-center gap-3">
+                <span className="text-lg">💳</span>
+                <span className="text-xs font-medium text-slate-300">Credit Limit Block</span>
+              </div>
             </div>
           </div>
-          <div style={{ ...styles.circle, width: 360, height: 360, right: -100, top: -80, opacity: 0.06 }} />
-          <div style={{ ...styles.circle, width: 220, height: 220, right: 60, bottom: 60, opacity: 0.08 }} />
+
+          {/* Bottom Footer Note */}
+          <div className="relative z-10 text-xs text-slate-500 flex items-center justify-between pt-6 border-t border-slate-900">
+            <span>© 2026 EasyTrack Technologies</span>
+            <span>Trusted by Wholesalers Nationwide</span>
+          </div>
         </div>
 
-        {/* Right panel */}
-        <div style={styles.formPanel} className="et-form-panel">
-          <div style={styles.formCard}>
-
-            <div style={{ ...styles.formHeader, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <div>
-                <h2 style={styles.formTitle}>
-                  {mode === 'login' && 'Welcome back'}
-                  {mode === 'register' && 'Create account'}
-                  {mode === 'forgot' && 'Reset password'}
-                </h2>
-                <p style={styles.formSubtitle}>
-                  {mode === 'login' && 'Sign in to your distributor account'}
-                  {mode === 'register' && 'Set up your EasyTrack workspace'}
-                  {mode === 'forgot' && 'We will send a reset link to your email'}
-                </p>
-              </div>
+        {/* Right Form Panel */}
+        <div className="w-full md:w-[480px] lg:w-[540px] bg-slate-900/90 flex flex-col justify-between p-6 sm:p-10 lg:p-12 relative">
+          
+          <div className="flex items-center justify-between mb-8">
+            <div className="md:hidden flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center font-black text-slate-950 text-sm">ET</div>
+              <span className="font-bold text-white">EasyTrack</span>
+            </div>
+            <div className="ml-auto">
               <LanguageSwitcher />
             </div>
+          </div>
 
-            {error && <div style={styles.errorBox}>⚠ {error}</div>}
-            {forgotMessage && <div style={styles.successBox}>{forgotMessage}</div>}
+          <div className="w-full max-w-md mx-auto my-auto space-y-6">
+            
+            {/* Header / Mode Toggle Tabs */}
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                {mode === 'login' && 'Welcome Back'}
+                {mode === 'register' && 'Create Account'}
+                {mode === 'forgot' && 'Reset Password'}
+              </h2>
+              <p className="mt-1 text-sm text-slate-400">
+                {mode === 'login' && 'Sign in to access your dashboard & agent tools.'}
+                {mode === 'register' && 'Set up your distributor workspace in seconds.'}
+                {mode === 'forgot' && 'We will send a reset link to your email address.'}
+              </p>
+            </div>
+
+            {/* Error & Success Messages */}
+            {error && (
+              <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-medium flex items-center gap-2">
+                <span>⚠️</span>
+                <span>{error}</span>
+              </div>
+            )}
+            {forgotMessage && (
+              <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium">
+                {forgotMessage}
+              </div>
+            )}
 
             {mode !== 'forgot' && (
               <>
-                <button type="button" onClick={handleGoogleSignIn} style={styles.googleBtn}>
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  className="w-full py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700/80 border border-slate-700 text-slate-200 text-sm font-semibold flex items-center justify-center gap-3 transition-all active:scale-[0.98]"
+                >
                   <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
                     <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.9c1.7-1.56 2.7-3.87 2.7-6.62z" />
                     <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.9-2.26c-.81.54-1.85.86-3.06.86-2.35 0-4.34-1.59-5.05-3.72H.98v2.33A9 9 0 0 0 9 18z" />
@@ -186,80 +233,78 @@ export default function LoginPage() {
                   </svg>
                   Continue with Google
                 </button>
-                <div style={styles.dividerRow}>
-                  <div style={styles.dividerLine} />
-                  <span style={styles.dividerText}>or</span>
-                  <div style={styles.dividerLine} />
+
+                <div className="relative flex items-center justify-center my-4">
+                  <div className="border-t border-slate-800 w-full"></div>
+                  <span className="bg-slate-900 px-3 text-xs text-slate-500 uppercase tracking-wider font-semibold absolute">or email</span>
                 </div>
               </>
             )}
 
-            {/* ── FORGOT PASSWORD FORM ── */}
+            {/* Forms */}
             {mode === 'forgot' ? (
-              <form onSubmit={handleForgotPassword} style={styles.form}>
-                <div style={styles.fieldGroup}>
-                  <label style={styles.label}>Email Address</label>
+              <form onSubmit={handleForgotPassword} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Email Address</label>
                   <input
                     type="email"
                     placeholder="you@company.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
-                    style={styles.input}
+                    className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={isLoading}
-                  style={{ ...styles.submitBtn, opacity: isLoading ? 0.7 : 1, cursor: isLoading ? 'not-allowed' : 'pointer' }}
+                  className="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition-all active:scale-[0.98] disabled:opacity-50"
                 >
-                  {isLoading ? 'Sending...' : '→ Send Reset Link'}
+                  {isLoading ? 'Sending Link...' : '→ Send Reset Link'}
                 </button>
               </form>
             ) : (
-              /* ── LOGIN / REGISTER FORM ── */
-              <form onSubmit={handleSubmit} style={styles.form}>
+              <form onSubmit={handleSubmit} className="space-y-4">
                 {mode === 'register' && (
-                  <div style={styles.fieldGroup}>
-                    <label style={styles.label}>Full Name</label>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">Full Name</label>
                     <input
                       type="text"
-                      placeholder="Your name"
+                      placeholder="John Doe"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       required
-                      style={styles.input}
+                      className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all"
                     />
                   </div>
                 )}
 
-                <div style={styles.fieldGroup}>
-                  <label style={styles.label}>Email Address</label>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Email Address</label>
                   <input
                     type="email"
                     placeholder="you@company.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
-                    style={styles.input}
+                    className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all"
                   />
                 </div>
 
-                <div style={styles.fieldGroup}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <label style={styles.label}>Password</label>
+                <div>
+                  <div className="flex justify-between items-center mb-1.5">
+                    <label className="text-xs font-semibold text-slate-300">Password</label>
                     {mode === 'login' && (
                       <button
                         type="button"
                         onClick={() => setMode('forgot')}
-                        style={styles.forgotBtn}
+                        className="text-xs text-emerald-400 hover:text-emerald-300 font-medium"
                       >
                         Forgot password?
                       </button>
                     )}
                   </div>
-                  {/* Password input with show/hide toggle */}
-                  <div style={{ position: 'relative' }}>
+                  <div className="relative">
                     <input
                       type={showPassword ? 'text' : 'password'}
                       placeholder="••••••••"
@@ -267,13 +312,12 @@ export default function LoginPage() {
                       onChange={(e) => setPassword(e.target.value)}
                       required
                       minLength={6}
-                      style={{ ...styles.input, paddingRight: '44px', width: '100%', boxSizing: 'border-box' }}
+                      className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all pr-12"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      style={styles.eyeBtn}
-                      title={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 text-sm p-1"
                     >
                       {showPassword ? '🙈' : '👁️'}
                     </button>
@@ -283,161 +327,67 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  style={{ ...styles.submitBtn, opacity: isLoading ? 0.7 : 1, cursor: isLoading ? 'not-allowed' : 'pointer' }}
+                  className="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition-all active:scale-[0.98] disabled:opacity-50"
                 >
                   {isLoading
                     ? 'Please wait...'
-                    : mode === 'login' ? '→ Sign In' : '→ Create Account'}
+                    : mode === 'login' ? '→ Sign In to Platform' : '→ Create Workspace Account'}
                 </button>
               </form>
             )}
 
-            <div style={styles.switchRow}>
+            {/* Mode Switching Link */}
+            <div className="text-center text-xs text-slate-400 pt-2">
               {mode === 'login' && (
-                <>
+                <p>
                   Don&apos;t have an account?{' '}
-                  <button style={styles.switchBtn} onClick={() => { setMode('register'); setError(''); }}>
+                  <button
+                    onClick={() => { setMode('register'); setError(''); }}
+                    className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-4"
+                  >
                     Register here
                   </button>
-                </>
+                </p>
               )}
               {mode === 'register' && (
-                <>
+                <p>
                   Already have an account?{' '}
-                  <button style={styles.switchBtn} onClick={() => { setMode('login'); setError(''); }}>
+                  <button
+                    onClick={() => { setMode('login'); setError(''); }}
+                    className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-4"
+                  >
                     Sign in
                   </button>
-                </>
+                </p>
               )}
               {mode === 'forgot' && (
-                <>
+                <p>
                   Remember your password?{' '}
-                  <button style={styles.switchBtn} onClick={() => { setMode('login'); setError(''); setForgotMessage(''); }}>
+                  <button
+                    onClick={() => { setMode('login'); setError(''); setForgotMessage(''); }}
+                    className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-4"
+                  >
                     Back to Sign In
                   </button>
-                </>
+                </p>
               )}
             </div>
 
+            {/* Role Note */}
             {mode === 'login' && (
-              <div style={styles.roleNote}>
-                <strong>Agents:</strong> Use the same login — you&apos;ll be routed to the Agent Portal automatically.
+              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-400 leading-relaxed">
+                <span className="text-emerald-400 font-semibold">Note for Field Agents:</span> Use your assigned email & password. You will be routed to the mobile Agent Portal automatically.
               </div>
             )}
 
           </div>
+
+          <div className="text-center text-[11px] text-slate-600 mt-6">
+            Protected by Supabase Enterprise Auth &amp; SSL Encryption.
+          </div>
+
         </div>
       </div>
     </>
   );
 }
-
-const styles = {
-  root: {
-    display: 'flex',
-    minHeight: '100vh',
-    fontFamily: "'DM Sans', sans-serif",
-    backgroundColor: '#0f172a',
-  },
-  brandPanel: {
-    flex: 1,
-    background: 'linear-gradient(135deg, #0f172a 0%, #1e3a5f 60%, #0f2942 100%)',
-    padding: '60px 56px',
-    display: 'flex',
-    alignItems: 'center',
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  brandInner: { position: 'relative', zIndex: 1, maxWidth: 440 },
-  logo: { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 48 },
-  logoMark: {
-    backgroundColor: '#4ade80', color: '#0f172a',
-    fontFamily: "'Syne', sans-serif", fontWeight: 800, fontSize: 18,
-    borderRadius: 8, width: 40, height: 40,
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-    letterSpacing: '-0.5px',
-  },
-  logoText: {
-    fontFamily: "'Syne', sans-serif", fontWeight: 600, fontSize: 22,
-    color: '#f8fafc', letterSpacing: '-0.5px',
-  },
-  tagline: {
-    fontFamily: "'Syne', sans-serif", fontWeight: 800, fontSize: 52,
-    color: '#f8fafc', lineHeight: 1.1, margin: '0 0 20px 0', letterSpacing: '-2px',
-  },
-  subTagline: { fontSize: 16, color: '#94a3b8', lineHeight: 1.7, margin: '0 0 36px 0', maxWidth: 340 },
-  pillRow: { display: 'flex', flexWrap: 'wrap', gap: 10 },
-  pill: {
-    backgroundColor: 'rgba(74, 222, 128, 0.1)', color: '#4ade80',
-    border: '1px solid rgba(74, 222, 128, 0.25)', borderRadius: 100,
-    padding: '6px 14px', fontSize: 12, fontWeight: 500, letterSpacing: '0.3px',
-  },
-  circle: { position: 'absolute', borderRadius: '50%', border: '1px solid #4ade80' },
-  formPanel: {
-    width: 480, backgroundColor: '#ffffff',
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-    padding: '48px 40px',
-  },
-  formCard: { width: '100%', maxWidth: 380 },
-  formHeader: { marginBottom: 32 },
-  formTitle: {
-    fontFamily: "'Syne', sans-serif", fontWeight: 800, fontSize: 30,
-    color: '#0f172a', margin: '0 0 8px 0', letterSpacing: '-1px',
-  },
-  formSubtitle: { fontSize: 14, color: '#64748b', margin: 0 },
-  errorBox: {
-    backgroundColor: '#fef2f2', border: '1px solid #fecaca',
-    color: '#dc2626', borderRadius: 8, padding: '12px 16px',
-    fontSize: 13, marginBottom: 20,
-  },
-  successBox: {
-    backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0',
-    color: '#166534', borderRadius: 8, padding: '12px 16px',
-    fontSize: 13, marginBottom: 20,
-  },
-  googleBtn: {
-    width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-    padding: '12px 16px', borderRadius: 10, border: '1.5px solid #e2e8f0',
-    backgroundColor: '#ffffff', color: '#374151', fontSize: 14, fontWeight: 500,
-    fontFamily: "'DM Sans', sans-serif", cursor: 'pointer',
-  },
-  dividerRow: { display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0' },
-  dividerLine: { flex: 1, height: 1, backgroundColor: '#e2e8f0' },
-  dividerText: { fontSize: 12, color: '#94a3b8' },
-  form: { display: 'flex', flexDirection: 'column', gap: 20 },
-  fieldGroup: { display: 'flex', flexDirection: 'column', gap: 6 },
-  label: { fontSize: 13, fontWeight: 500, color: '#374151', letterSpacing: '0.2px' },
-  input: {
-    padding: '12px 16px', borderRadius: 10,
-    border: '1.5px solid #e2e8f0', fontSize: 15, color: '#0f172a',
-    backgroundColor: '#f8fafc', outline: 'none',
-    fontFamily: "'DM Sans', sans-serif",
-  },
-  eyeBtn: {
-    position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
-    background: 'none', border: 'none', cursor: 'pointer',
-    fontSize: 16, padding: '0', lineHeight: 1,
-  },
-  forgotBtn: {
-    background: 'none', border: 'none', color: '#2563eb',
-    fontSize: 12, fontWeight: 500, cursor: 'pointer',
-    fontFamily: "'DM Sans', sans-serif", padding: 0,
-  },
-  submitBtn: {
-    marginTop: 8, padding: '14px 20px',
-    backgroundColor: '#0f172a', color: '#ffffff',
-    border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 500,
-    fontFamily: "'DM Sans', sans-serif", letterSpacing: '0.3px',
-  },
-  switchRow: { marginTop: 24, textAlign: 'center', fontSize: 13, color: '#64748b' },
-  switchBtn: {
-    background: 'none', border: 'none', color: '#2563eb',
-    fontWeight: 600, fontSize: 13, cursor: 'pointer',
-    fontFamily: "'DM Sans', sans-serif", padding: 0,
-  },
-  roleNote: {
-    marginTop: 20, backgroundColor: '#f0fdf4',
-    border: '1px solid #bbf7d0', borderRadius: 8,
-    padding: '10px 14px', fontSize: 12, color: '#166534', lineHeight: 1.5,
-  },
-};
