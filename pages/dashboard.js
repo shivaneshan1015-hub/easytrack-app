@@ -10,6 +10,7 @@ import StatWidget from '../components/ui/StatWidget';
 import OfflineSyncWidget from '../components/ui/OfflineSyncWidget';
 import StickyKpiBar from '../components/ui/StickyKpiBar';
 import OwnerAiAssistantWidget from '../components/ui/OwnerAiAssistantWidget';
+import VanLoadManager from '../components/van/VanLoadManager';
 import { useLanguage } from '../lib/i18n';
 
 // Custom tooltip for charts
@@ -3533,6 +3534,14 @@ function OwnerDashboard() {
 
                 {settingsSubTab === 'products' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '40px' }}>
+
+                    {/* Van Load & Dispatch Management Widget */}
+                    <VanLoadManager
+                      supabase={supabase}
+                      activeAgents={activeAgents}
+                      productsCatalog={productsCatalog}
+                      addToast={addToast}
+                    />
 
                     {/* 3. Add New Product */}
                     <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '30px' }}>

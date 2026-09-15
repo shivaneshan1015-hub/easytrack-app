@@ -9,6 +9,7 @@ import SignaturePad from '../components/ui/SignaturePad';
 import TouchStepper from '../components/ui/TouchStepper';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { useLanguage } from '../lib/i18n';
+import InterVanTransferModal from '../components/van/InterVanTransferModal';
 
 function AgentPortal() {
   const { supabase, profile, signOut } = useAuth();
@@ -46,6 +47,8 @@ function AgentPortal() {
   // Full-fledged field enhancements
   const [bookingStep, setBookingStep] = useState(1); // 1 = Select Shop, 2 = Select Items, 3 = Review & Submit
   const [showSignatureModal, setShowSignatureModal] = useState(false);
+  const [showTransferModal, setShowTransferModal] = useState(false);
+  const [activeAgentsList, setActiveAgentsList] = useState([]);
   const [podSignatureUrl, setPodSignatureUrl] = useState('');
   const [isListeningVoice, setIsListeningVoice] = useState(false);
 
@@ -2496,6 +2499,18 @@ function AgentPortal() {
 
       {/* Floating Offline & Sync Indicator */}
       <OfflineSyncWidget supabase={supabase} />
+
+      {/* Inter-Van Stock Transfer Modal */}
+      {showTransferModal && (
+        <InterVanTransferModal
+          supabase={supabase}
+          currentAgentName={profile?.full_name || 'Agent'}
+          activeAgents={activeAgentsList}
+          vanLoads={vanLoad}
+          onClose={() => setShowTransferModal(false)}
+          addToast={addToast}
+        />
+      )}
 
       {/* Mobile bottom nav */}
       <nav style={{ position: 'fixed', bottom: 0, left: 0, right: 0, backgroundColor: '#ffffff', borderTop: '2px solid #f1f5f9', display: 'flex', zIndex: 100, paddingBottom: 'env(safe-area-inset-bottom)' }}>
