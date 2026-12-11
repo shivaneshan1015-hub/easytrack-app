@@ -19,7 +19,15 @@ export default async function handler(req, res) {
   const { data: { user }, error: authErr } = await anonClient.auth.getUser(token);
   if (authErr || !user) return res.status(401).json({ error: 'Unauthorized' });
 
-  const { agent_name, date } = req.body;
+  // Identity comes from the verified token, never from the request body
+  const { data: callerProfile } = await serviceClient
+    .from('profiles')
+    .select('full_name')
+    .eq('id', user.id)
+    .single();
+  const agent_name = callerProfile?.full_name;
+
+  const { date } = req.body;
   if (!agent_name || !date) return res.status(400).json({ error: 'agent_name and date are required' });
 
   const { data, error } = await serviceClient

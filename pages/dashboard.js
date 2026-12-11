@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { useState, useEffect, useRef, Fragment } from 'react';
 import dynamic from 'next/dynamic';
 import { useAuth, withAuth } from '../hooks/useAuth';
@@ -1039,9 +1040,10 @@ function OwnerDashboard() {
     if (!emailRecipient.trim()) return alert('Enter a recipient email address.');
     setIsSendingEmail(true);
     try {
+      const { data: { session } } = await supabase.auth.getSession();
       const res = await fetch('/api/email/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token}` },
         body: JSON.stringify({ transactionId: emailModal.orderId, recipientEmail: emailRecipient.trim(), ownerId: profile?.id }),
       });
       const data = await res.json();
@@ -1745,9 +1747,9 @@ function OwnerDashboard() {
 
               {/* ── QUICK ACTIONS ── */}
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                <a href="/agent" style={{ padding: '10px 18px', backgroundColor: '#2563eb', color: '#fff', textDecoration: 'none', borderRadius: '6px', fontWeight: 'bold', fontSize: '13px' }}>
+                <Link href="/agent" style={{ padding: '10px 18px', backgroundColor: '#2563eb', color: '#fff', textDecoration: 'none', borderRadius: '6px', fontWeight: 'bold', fontSize: '13px' }}>
                   ➕ New Order
-                </a>
+                </Link>
                 <button onClick={() => handleNavClick('history')} style={{ padding: '10px 18px', backgroundColor: '#16a34a', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 'bold', fontSize: '13px', cursor: 'pointer' }}>
                   💵 Log Payment
                 </button>

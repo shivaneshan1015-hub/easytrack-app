@@ -4,15 +4,38 @@ import { createTransporter, buildInvoiceHtml } from '../../../lib/mailer';
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
+  const token = req.headers.authorization?.replace('Bearer ', '');
+  if (!token) return res.status(401).json({ error: 'Unauthorized' });
+
+  const anonClient = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  );
+  const { data: { user }, error: authErr } = await anonClient.auth.getUser(token);
+  if (authErr || !user) return res.status(401).json({ error: 'Unauthorized' });
+
   const { transactionId, recipientEmail, ownerId } = req.body;
   if (!transactionId || !recipientEmail) {
     return res.status(400).json({ error: 'transactionId and recipientEmail are required' });
+  }
+  if (typeof recipientEmail !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
+    return res.status(400).json({ error: 'A valid recipient email is required' });
   }
 
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.SUPABASE_SERVICE_ROLE_KEY
   );
+
+  // Only owners and dispatchers may email invoices
+  const { data: callerProfile } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single();
+  if (!callerProfile || !['owner', 'dispatcher'].includes(callerProfile.role)) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
 
   // Fetch transaction with shop info
   const { data: transaction, error: txErr } = await supabase
@@ -32,11 +55,12 @@ export default async function handler(req, res) {
 
   // Fetch owner's invoice settings
   let invoiceSettings = null;
-  if (ownerId) {
+  const settingsOwnerId = callerProfile.role === 'owner' ? user.id : ownerId;
+  if (settingsOwnerId) {
     const { data } = await supabase
       .from('invoice_settings')
       .select('company_name, address, phone, gst_number')
-      .eq('owner_id', ownerId)
+      .eq('owner_id', settingsOwnerId)
       .maybeSingle();
     invoiceSettings = data;
   }
@@ -58,6 +82,6 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true });
   } catch (err) {
     console.error('Mail send error:', err);
-    return res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: 'Failed to send email' });
   }
 }
