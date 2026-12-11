@@ -18,6 +18,7 @@ export default function TouchStepper({ value = 0, onChange, min = 0, max = 9999,
     <div style={{ display: 'inline-flex', alignItems: 'center', backgroundColor: '#f1f5f9', borderRadius: '10px', padding: '3px', border: '1px solid #cbd5e1', userSelect: 'none' }}>
       <button
         type="button"
+        aria-label="Decrease quantity"
         onClick={handleDecrement}
         disabled={value <= min}
         style={{
@@ -40,6 +41,7 @@ export default function TouchStepper({ value = 0, onChange, min = 0, max = 9999,
       </button>
 
       <input
+        aria-label="Quantity"
         type="number"
         value={value}
         onChange={(e) => onChange(Math.max(min, Math.min(max, parseInt(e.target.value) || 0)))}
@@ -58,6 +60,7 @@ export default function TouchStepper({ value = 0, onChange, min = 0, max = 9999,
 
       <button
         type="button"
+        aria-label="Increase quantity"
         onClick={handleIncrement}
         disabled={value >= max}
         style={{

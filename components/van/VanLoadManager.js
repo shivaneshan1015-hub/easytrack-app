@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { confirmDialog, notify } from '../../lib/dialogs';
 
 export default function VanLoadManager({
   supabase,
@@ -67,12 +68,12 @@ export default function VanLoadManager({
   async function handleLoadVan(e) {
     e.preventDefault();
     if (!selectedAgent || !productId || !loadQty) {
-      return alert('Please select an agent, product, and quantity.');
+      return notify('Please select an agent, product, and quantity.');
     }
 
     const prod = productsCatalog.find(p => p.id === productId);
     const qty = parseInt(loadQty) || 0;
-    if (qty <= 0) return alert('Enter a valid load quantity.');
+    if (qty <= 0) return notify('Enter a valid load quantity.');
 
     setIsLoading(true);
     try {
@@ -104,15 +105,15 @@ export default function VanLoadManager({
       setExpiryDate('');
       loadVanStock(selectedAgent);
     } catch (err) {
-      alert('Failed to load van: ' + err.message);
+      notify('Failed to load van: ' + err.message);
     } finally {
       setIsLoading(false);
     }
   }
 
   async function handleApplyTemplate(template) {
-    if (!selectedAgent) return alert('Please select an agent first.');
-    if (!confirm(`Apply template "${template.template_name}" for ${selectedAgent}?`)) return;
+    if (!selectedAgent) return notify('Please select an agent first.');
+    if (!(await confirmDialog(`Apply template "${template.template_name}" for ${selectedAgent}?`))) return;
 
     setIsLoading(true);
     try {
@@ -140,15 +141,15 @@ export default function VanLoadManager({
       addToast(`🎉 Template "${template.template_name}" loaded to ${selectedAgent}'s Van!`);
       loadVanStock(selectedAgent);
     } catch (err) {
-      alert('Template application error: ' + err.message);
+      notify('Template application error: ' + err.message);
     } finally {
       setIsLoading(false);
     }
   }
 
   async function handleSaveTemplate() {
-    if (!templateName.trim()) return alert('Enter a template name.');
-    if (templateItems.length === 0) return alert('Add at least one product item to the template.');
+    if (!templateName.trim()) return notify('Enter a template name.');
+    if (templateItems.length === 0) return notify('Add at least one product item to the template.');
 
     try {
       const { error } = await supabase.from('van_load_templates').insert([{
@@ -162,13 +163,13 @@ export default function VanLoadManager({
       setTemplateItems([]);
       loadTemplates();
     } catch (err) {
-      alert('Failed to save template: ' + err.message);
+      notify('Failed to save template: ' + err.message);
     }
   }
 
   async function handleEodUnload() {
     if (!selectedAgent || vanLoads.length === 0) return;
-    if (!confirm(`Perform End-of-Day Unload for ${selectedAgent}? Remaining van stock will be returned to central warehouse.`)) return;
+    if (!(await confirmDialog(`Perform End-of-Day Unload for ${selectedAgent}? Remaining van stock will be returned to central warehouse.`))) return;
 
     setIsLoading(true);
     try {
@@ -188,7 +189,7 @@ export default function VanLoadManager({
       loadVanStock(selectedAgent);
       setShowReconcileModal(false);
     } catch (err) {
-      alert('EOD Unload error: ' + err.message);
+      notify('EOD Unload error: ' + err.message);
     } finally {
       setIsLoading(false);
     }
@@ -252,8 +253,8 @@ export default function VanLoadManager({
 
           <form onSubmit={handleLoadVan} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Select Product</label>
-              <select
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" htmlFor="fld-vanloadmanager-1">Select Product</label>
+              <select id="fld-vanloadmanager-1"
                 value={productId}
                 onChange={(e) => {
                   setProductId(e.target.value);
@@ -273,8 +274,8 @@ export default function VanLoadManager({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Load Quantity</label>
-              <input
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" htmlFor="fld-vanloadmanager-2">Load Quantity</label>
+              <input id="fld-vanloadmanager-2"
                 type="number"
                 min="1"
                 placeholder="e.g. 50"
@@ -285,8 +286,8 @@ export default function VanLoadManager({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Batch Number (Optional)</label>
-              <input
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" htmlFor="fld-vanloadmanager-3">Batch Number (Optional)</label>
+              <input id="fld-vanloadmanager-3"
                 type="text"
                 placeholder="e.g. BATCH-8842"
                 value={batchNo}
@@ -296,8 +297,8 @@ export default function VanLoadManager({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Expiry Date (Optional)</label>
-              <input
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" htmlFor="fld-vanloadmanager-4">Expiry Date (Optional)</label>
+              <input id="fld-vanloadmanager-4"
                 type="date"
                 value={expiryDate}
                 onChange={(e) => setExpiryDate(e.target.value)}
@@ -520,8 +521,8 @@ export default function VanLoadManager({
           <div className="bg-white dark:bg-slate-800 text-slate-900 dark:text-white w-full max-w-md rounded-2xl p-6 shadow-2xl space-y-4">
             <h3 className="text-lg font-bold">⚡ Create Van Loading Preset Template</h3>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Template Name</label>
-              <input
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" htmlFor="fld-vanloadmanager-5">Template Name</label>
+              <input id="fld-vanloadmanager-5"
                 type="text"
                 placeholder="e.g. Monday Route Standard"
                 value={templateName}

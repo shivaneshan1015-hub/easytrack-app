@@ -239,8 +239,8 @@ export default function LoginPage() {
             {mode === 'forgot' ? (
               <form onSubmit={handleForgotPassword} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Email Address</label>
-                  <input
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5" htmlFor="fld-login-1">Email Address</label>
+                  <input id="fld-login-1"
                     type="email"
                     placeholder="you@company.com"
                     value={email}
@@ -261,8 +261,8 @@ export default function LoginPage() {
               <form onSubmit={handleSubmit} className="space-y-4">
                 {mode === 'register' && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">Full Name</label>
-                    <input
+                    <label className="block text-xs font-semibold text-slate-300 mb-1.5" htmlFor="fld-login-2">Full Name</label>
+                    <input id="fld-login-2"
                       type="text"
                       placeholder="John Doe"
                       value={fullName}
@@ -274,8 +274,8 @@ export default function LoginPage() {
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Email Address</label>
-                  <input
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5" htmlFor="fld-login-3">Email Address</label>
+                  <input id="fld-login-3"
                     type="email"
                     placeholder="you@company.com"
                     value={email}

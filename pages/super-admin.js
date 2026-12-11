@@ -6,6 +6,7 @@ import Logo from '../components/Logo';
 import Badge from '../components/ui/Badge';
 import Card from '../components/ui/Card';
 import StatWidget from '../components/ui/StatWidget';
+import { notify } from '../lib/dialogs';
 
 function SuperAdminDashboard() {
   const { supabase, profile, signOut } = useAuth();
@@ -185,7 +186,7 @@ function SuperAdminDashboard() {
   const handleProvisionClient = async (e) => {
     e.preventDefault();
     if (!newCompanyName.trim() || !newOwnerEmail.trim()) {
-      return alert('Company name and owner email are required.');
+      return notify('Company name and owner email are required.');
     }
     setIsProvisioning(true);
     try {
@@ -225,7 +226,7 @@ function SuperAdminDashboard() {
       setNewOwnerEmail('');
       showToast(data.message || `🎉 Provisioned ${newOrg.company_name}! Email invitation sent to ${newOrg.owner_email}.`);
     } catch (err) {
-      alert('Provisioning failed: ' + err.message);
+      notify('Provisioning failed: ' + err.message);
     } finally {
       setIsProvisioning(false);
     }
@@ -424,8 +425,8 @@ function SuperAdminDashboard() {
 
               <form onSubmit={handleProvisionClient} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#f8fafc', marginBottom: '6px' }}>Company Name</label>
-                  <input
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#f8fafc', marginBottom: '6px' }} htmlFor="fld-super-admin-1">Company Name</label>
+                  <input id="fld-super-admin-1"
                     type="text"
                     placeholder="e.g. Apex Logistics Ltd."
                     value={newCompanyName}
@@ -436,8 +437,8 @@ function SuperAdminDashboard() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#f8fafc', marginBottom: '6px' }}>Owner Name</label>
-                  <input
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#f8fafc', marginBottom: '6px' }} htmlFor="fld-super-admin-2">Owner Name</label>
+                  <input id="fld-super-admin-2"
                     type="text"
                     placeholder="e.g. Rahul Sharma"
                     value={newOwnerName}
@@ -447,8 +448,8 @@ function SuperAdminDashboard() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#f8fafc', marginBottom: '6px' }}>Owner Email</label>
-                  <input
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#f8fafc', marginBottom: '6px' }} htmlFor="fld-super-admin-3">Owner Email</label>
+                  <input id="fld-super-admin-3"
                     type="email"
                     placeholder="rahul@apexdistributors.com"
                     value={newOwnerEmail}
@@ -460,8 +461,8 @@ function SuperAdminDashboard() {
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#f8fafc', marginBottom: '6px' }}>Plan Tier</label>
-                    <select
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#f8fafc', marginBottom: '6px' }} htmlFor="fld-super-admin-4">Plan Tier</label>
+                    <select id="fld-super-admin-4"
                       value={newPlanTier}
                       onChange={(e) => setNewPlanTier(e.target.value)}
                       style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #475569', backgroundColor: '#0f172a', color: '#ffffff', outline: 'none', boxSizing: 'border-box' }}
@@ -473,8 +474,8 @@ function SuperAdminDashboard() {
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#f8fafc', marginBottom: '6px' }}>Max Agent Seats</label>
-                    <input
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#f8fafc', marginBottom: '6px' }} htmlFor="fld-super-admin-5">Max Agent Seats</label>
+                    <input id="fld-super-admin-5"
                       type="number"
                       value={newMaxAgents}
                       onChange={(e) => setNewMaxAgents(e.target.value)}

@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
+import { notify } from '../../lib/dialogs';
 
 /**
  * Touch HTML5 Canvas Signature Pad for Proof of Delivery (POD)
@@ -62,7 +63,7 @@ export default function SignaturePad({ onSave, onCancel, title = 'Retailer Proof
   };
 
   const handleSave = () => {
-    if (!hasSignature) return alert('Please provide a signature before saving.');
+    if (!hasSignature) return notify('Please provide a signature before saving.');
     const dataUrl = canvasRef.current.toDataURL('image/png');
     if (onSave) onSave(dataUrl);
   };

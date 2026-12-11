@@ -13,6 +13,7 @@ import StickyKpiBar from '../components/ui/StickyKpiBar';
 import OwnerAiAssistantWidget from '../components/ui/OwnerAiAssistantWidget';
 import VanLoadManager from '../components/van/VanLoadManager';
 import { useLanguage } from '../lib/i18n';
+import { confirmDialog, notify } from '../lib/dialogs';
 
 // Custom tooltip for charts
 const ChartTooltip = ({ active, payload, label }) => {
@@ -489,23 +490,23 @@ function OwnerDashboard() {
   async function saveShopPrice(row) {
     if (!pricingShopId) return;
     const price = parseFloat(row.price);
-    if (!(price > 0)) return alert('Enter a price greater than 0.');
+    if (!(price > 0)) return notify('Enter a price greater than 0.');
     setSavingShopPriceFor(row.productId);
     const { error } = await supabase.from('shop_product_prices')
       .upsert([{ shop_id: pricingShopId, product_id: row.productId, price }], { onConflict: 'shop_id,product_id' });
     setSavingShopPriceFor(null);
-    if (error) return alert('Save failed: ' + error.message);
+    if (error) return notify('Save failed: ' + error.message);
     addToast(`✅ Price saved for ${row.name}`);
     loadShopPrices(pricingShopId);
   }
 
   async function resetShopPriceToMrp(row) {
     if (!pricingShopId || !row.overrideId) return;
-    if (!window.confirm(`Reset "${row.name}" back to MRP for this shop?`)) return;
+    if (!(await confirmDialog(`Reset "${row.name}" back to MRP for this shop?`, { danger: true }))) return;
     setSavingShopPriceFor(row.productId);
     const { error } = await supabase.from('shop_product_prices').delete().eq('id', row.overrideId);
     setSavingShopPriceFor(null);
-    if (error) return alert('Reset failed: ' + error.message);
+    if (error) return notify('Reset failed: ' + error.message);
     addToast(`✅ Reset to MRP`);
     loadShopPrices(pricingShopId);
   }
@@ -636,14 +637,14 @@ function OwnerDashboard() {
       sales_target: parseFloat(targetModal.salesTarget) || 0,
       collection_target: parseFloat(targetModal.collectionTarget) || 0,
     }], { onConflict: 'agent_name,month' });
-    if (error) return alert('Failed to save target: ' + error.message);
+    if (error) return notify('Failed to save target: ' + error.message);
     addToast(`✅ Target saved for ${targetModal.agentName}`);
     setTargetModal(null);
     loadAgentTargets();
   };
 
   async function handleDeleteAgent(agent) {
-    if (!window.confirm(`Remove agent "${agent.full_name}"? They will lose login access but all their past bills will be preserved.`)) return;
+    if (!(await confirmDialog(`Remove agent "${agent.full_name}"? They will lose login access but all their past bills will be preserved.`, { danger: true }))) return;
     setIsDeletingAgent(agent.id);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -657,14 +658,14 @@ function OwnerDashboard() {
       addToast(`✅ Agent "${agent.full_name}" removed. Their bills are preserved.`);
       loadAgentsList();
     } catch (err) {
-      alert("Failed to remove agent: " + err.message);
+      notify("Failed to remove agent: " + err.message);
     } finally {
       setIsDeletingAgent(null);
     }
   }
 
   async function handleDeleteDispatcher(dispatcher) {
-    if (!window.confirm(`Remove dispatcher "${dispatcher.full_name}"? They will lose login access.`)) return;
+    if (!(await confirmDialog(`Remove dispatcher "${dispatcher.full_name}"? They will lose login access.`, { danger: true }))) return;
     setIsDeletingDispatcher(dispatcher.id);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -678,7 +679,7 @@ function OwnerDashboard() {
       addToast(`✅ Dispatcher "${dispatcher.full_name}" removed.`);
       loadAgentsList('dispatcher');
     } catch (err) {
-      alert("Failed to remove dispatcher: " + err.message);
+      notify("Failed to remove dispatcher: " + err.message);
     } finally {
       setIsDeletingDispatcher(null);
     }
@@ -720,7 +721,7 @@ function OwnerDashboard() {
 
   async function handleExpenseAction(id, newStatus) {
     const { error } = await supabase.from('agent_expenses').update({ status: newStatus }).eq('id', id);
-    if (error) return alert('Failed: ' + error.message);
+    if (error) return notify('Failed: ' + error.message);
     setAllExpenses(prev => prev.map(e => e.id === id ? { ...e, status: newStatus } : e));
     addToast(`✅ Expense ${newStatus}`);
   }
@@ -795,7 +796,7 @@ function OwnerDashboard() {
     const { data, error } = await supabase.from('transaction_items')
       .select(`quantity, total_price, products ( name, unit_price )`)
       .eq('transaction_id', order.id);
-    if (error) { alert("Failed to load invoice."); setIsLoading(false); return; }
+    if (error) { notify("Failed to load invoice."); setIsLoading(false); return; }
     setSelectedPrintInvoice({ ...order, items: data || [] });
     setIsReadyToPrint(true);
     setIsLoading(false);
@@ -845,12 +846,12 @@ function OwnerDashboard() {
     const file = e.target.files[0];
     if (!file) return;
     if (!['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml'].includes(file.type)) {
-      return alert('Only PNG, JPG, or SVG images allowed for logo.');
+      return notify('Only PNG, JPG, or SVG images allowed for logo.');
     }
     setIsUploadingLogo(true);
     const fileName = `logo-${profile?.id}-${Date.now()}.${file.name.split('.').pop()}`;
     const { error } = await supabase.storage.from('invoice-assets').upload(fileName, file, { upsert: true });
-    if (error) { alert('Upload failed: ' + error.message); setIsUploadingLogo(false); return; }
+    if (error) { notify('Upload failed: ' + error.message); setIsUploadingLogo(false); return; }
     const { data: urlData } = supabase.storage.from('invoice-assets').getPublicUrl(fileName);
     setInvoiceSettings({ ...invoiceSettings, logo_url: urlData.publicUrl });
     setIsUploadingLogo(false);
@@ -860,12 +861,12 @@ function OwnerDashboard() {
     const file = e.target.files[0];
     if (!file) return;
     if (!['image/png', 'image/jpeg', 'image/jpg', 'application/pdf'].includes(file.type)) {
-      return alert('Only PNG, JPG, or PDF files allowed for letterhead.');
+      return notify('Only PNG, JPG, or PDF files allowed for letterhead.');
     }
     setIsUploadingLetterhead(true);
     const fileName = `letterhead-${profile?.id}-${Date.now()}.${file.name.split('.').pop()}`;
     const { error } = await supabase.storage.from('invoice-assets').upload(fileName, file, { upsert: true });
-    if (error) { alert('Upload failed: ' + error.message); setIsUploadingLetterhead(false); return; }
+    if (error) { notify('Upload failed: ' + error.message); setIsUploadingLetterhead(false); return; }
     const { data: urlData } = supabase.storage.from('invoice-assets').getPublicUrl(fileName);
     setLetterheadUrl(urlData.publicUrl);
     setInvoiceSettings({ ...invoiceSettings, logo_url: urlData.publicUrl, template_mode: 'upload' });
@@ -873,7 +874,7 @@ function OwnerDashboard() {
   };
 
   const handleInviteAgent = async () => {
-    if (!newAgentName.trim() || !newAgentEmail.trim()) return alert('Please enter both name and email.');
+    if (!newAgentName.trim() || !newAgentEmail.trim()) return notify('Please enter both name and email.');
     setIsAddingAgent(true); setInviteMessage('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -890,7 +891,7 @@ function OwnerDashboard() {
   };
 
   const handleInviteDispatcher = async () => {
-    if (!newDispatcherName.trim() || !newDispatcherEmail.trim()) return alert('Please enter both name and email.');
+    if (!newDispatcherName.trim() || !newDispatcherEmail.trim()) return notify('Please enter both name and email.');
     setIsAddingDispatcher(true); setDispatcherInviteMessage('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -920,7 +921,7 @@ function OwnerDashboard() {
       addToast('✅ Access updated');
       setEditingPermissionsFor(null);
       loadAgentsList('dispatcher');
-    } catch (err) { alert('Failed to update access: ' + err.message); }
+    } catch (err) { notify('Failed to update access: ' + err.message); }
     finally { setIsSavingPermissions(false); }
   };
 
@@ -960,7 +961,7 @@ function OwnerDashboard() {
     if (!prod) return;
     // Check if already in order
     const existing = orderItems.find(item => item.products?.id === productId);
-    if (existing) return alert(`${prod.name} is already in this order. Update the quantity instead.`);
+    if (existing) return notify(`${prod.name} is already in this order. Update the quantity instead.`);
     // Respect a locked shop price if one exists for this product, else fall back to MRP
     let unitPrice = prod.unit_price;
     const shopId = selectedOrder?.shops?.id;
@@ -989,7 +990,7 @@ function OwnerDashboard() {
   };
 
   const handleUpdateDraft = async () => {
-    if (orderItems.some(item => item.quantity <= 0)) return alert('Quantity must be > 0.');
+    if (orderItems.some(item => item.quantity <= 0)) return notify('Quantity must be > 0.');
     setIsUpdating(true);
     try {
       let total = 0;
@@ -1023,8 +1024,8 @@ function OwnerDashboard() {
   };
 
   const handleApproveAndRelease = async () => {
-    if (!selectedAgentForOrder) return alert('Please assign an agent.');
-    if (orderItems.some(item => item.quantity > (item.products?.inventory_stock || 0))) return alert('Quantity exceeds stock!');
+    if (!selectedAgentForOrder) return notify('Please assign an agent.');
+    if (orderItems.some(item => item.quantity > (item.products?.inventory_stock || 0))) return notify('Quantity exceeds stock!');
     setIsUpdating(true);
     try {
       for (const item of orderItems) {
@@ -1033,11 +1034,11 @@ function OwnerDashboard() {
       await supabase.from('transactions').update({ status: 'approved', employee_name: selectedAgentForOrder }).eq('id', selectedOrder.id);
       addToast(`✅ Released to ${selectedAgentForOrder}!`);
       setSelectedOrder(null); setSelectedAgentForOrder(''); loadPendingOrders();
-    } catch (err) { alert('Error.'); } finally { setIsUpdating(false); }
+    } catch (err) { notify('Error.'); } finally { setIsUpdating(false); }
   };
 
   const handleSendInvoiceEmail = async () => {
-    if (!emailRecipient.trim()) return alert('Enter a recipient email address.');
+    if (!emailRecipient.trim()) return notify('Enter a recipient email address.');
     setIsSendingEmail(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -1052,7 +1053,7 @@ function OwnerDashboard() {
       setEmailModal(null);
       setEmailRecipient('');
     } catch (err) {
-      alert('Failed to send: ' + err.message);
+      notify('Failed to send: ' + err.message);
     } finally {
       setIsSendingEmail(false);
     }
@@ -1061,10 +1062,10 @@ function OwnerDashboard() {
   const handleRestock = async () => {
     if (!restockModal) return;
     const qty = parseInt(restockQty);
-    if (isNaN(qty) || qty <= 0) return alert('Enter a valid quantity.');
+    if (isNaN(qty) || qty <= 0) return notify('Enter a valid quantity.');
     const newStock = restockModal.currentStock + qty;
     const { error } = await supabase.from('products').update({ inventory_stock: newStock }).eq('id', restockModal.id);
-    if (error) return alert('Restock failed: ' + error.message);
+    if (error) return notify('Restock failed: ' + error.message);
     addToast(`✅ ${restockModal.name} restocked — new stock: ${newStock} units`);
     setRestockModal(null);
     setRestockQty('');
@@ -1262,7 +1263,7 @@ function OwnerDashboard() {
   }
 
   const handleFinalizeDelivery = async (transactionId, totalBill, amountReceived, paymentMode) => {
-    if (isNaN(amountReceived) || amountReceived < 0) return alert('Invalid amount.');
+    if (isNaN(amountReceived) || amountReceived < 0) return notify('Invalid amount.');
     setIsUpdating(true);
     try {
       const { error } = await supabase.from('transactions').update({
@@ -1275,17 +1276,17 @@ function OwnerDashboard() {
         await supabase.from('bill_payments').insert({ transaction_id: transactionId, amount: amountReceived, payment_mode: paymentMode });
       }
       addToast('✅ Delivery settled!'); loadHistoryLedger();
-    } catch (err) { alert('Failed.'); } finally { setIsUpdating(false); }
+    } catch (err) { notify('Failed.'); } finally { setIsUpdating(false); }
   };
 
   const handleLogPayment = async () => {
     const amt = parseFloat(logPaymentForm.amount);
-    if (isNaN(amt) || amt <= 0) return alert('Enter a valid amount.');
+    if (isNaN(amt) || amt <= 0) return notify('Enter a valid amount.');
     const order = historyOrders.find(o => o.id === logPaymentForm.orderId);
     if (!order) return;
     const currentReceived = parseFloat(order.amount_received || 0);
     const remaining = parseFloat(order.bill_amount) - currentReceived;
-    if (amt > remaining) return alert(`Cannot exceed outstanding amount ₹${remaining.toLocaleString('en-IN')}`);
+    if (amt > remaining) return notify(`Cannot exceed outstanding amount ₹${remaining.toLocaleString('en-IN')}`);
     setIsUpdating(true);
     try {
       const newReceived = currentReceived + amt;
@@ -1300,7 +1301,7 @@ function OwnerDashboard() {
       addToast(`✅ ₹${amt.toLocaleString('en-IN')} logged — Pending: ₹${newPending.toLocaleString('en-IN')}`);
       setLogPaymentForm(null);
       loadHistoryLedger();
-    } catch (err) { alert('Failed: ' + err.message); }
+    } catch (err) { notify('Failed: ' + err.message); }
     finally { setIsUpdating(false); }
   };
 
@@ -1408,10 +1409,10 @@ function OwnerDashboard() {
   // Capture GPS for route start
   const captureRouteStartGps = () => {
     setIsCapturingRouteGps(true);
-    if (!navigator.geolocation) { alert('GPS not supported'); setIsCapturingRouteGps(false); return; }
+    if (!navigator.geolocation) { notify('GPS not supported'); setIsCapturingRouteGps(false); return; }
     navigator.geolocation.getCurrentPosition(
       (pos) => { setRouteStartCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setIsCapturingRouteGps(false); },
-      () => { alert('Could not get location'); setIsCapturingRouteGps(false); },
+      () => { notify('Could not get location'); setIsCapturingRouteGps(false); },
       { enableHighAccuracy: true, timeout: 10000 }
     );
   };
@@ -1429,16 +1430,16 @@ function OwnerDashboard() {
 
   // Nearest neighbor route optimization
   const generateOptimizedRoute = async () => {
-    if (!routeAgent) return alert('Please select an agent first.');
+    if (!routeAgent) return notify('Please select an agent first.');
 
     // Get start coordinates
     let startLat, startLng;
     if (routeStartMode === 'gps') {
-      if (!routeStartCoords) return alert('Please capture your current location first.');
+      if (!routeStartCoords) return notify('Please capture your current location first.');
       startLat = routeStartCoords.lat;
       startLng = routeStartCoords.lng;
     } else {
-      if (!customStartLat || !customStartLng) return alert('Please enter custom coordinates.');
+      if (!customStartLat || !customStartLng) return notify('Please enter custom coordinates.');
       startLat = parseFloat(customStartLat);
       startLng = parseFloat(customStartLng);
     }
@@ -1498,7 +1499,7 @@ function OwnerDashboard() {
 
     if (shops.length === 0) {
       setIsGeneratingRoute(false);
-      return alert(`No beat plan or pending orders with GPS found for ${routeAgent}.`);
+      return notify(`No beat plan or pending orders with GPS found for ${routeAgent}.`);
     }
 
     // Mark each shop with pending order info
@@ -1572,7 +1573,8 @@ function OwnerDashboard() {
   const tabStyle = (tab) => ({
     padding: '12px 16px', backgroundColor: activeTab === tab ? '#1e293b' : 'transparent',
     borderRadius: '6px', color: activeTab === tab ? '#38bdf8' : '#94a3b8',
-    fontWeight: 'bold', cursor: 'pointer', fontSize: '13px'
+    fontWeight: 'bold', cursor: 'pointer', fontSize: '13px',
+    border: 'none', width: '100%', textAlign: 'left', fontFamily: 'inherit', display: 'block'
   });
 
   return (
@@ -1588,7 +1590,7 @@ function OwnerDashboard() {
       )}
 
       {/* Sidebar */}
-      <aside style={{ width: '260px', backgroundColor: '#0f172a', padding: '25px', color: '#ffffff', display: 'flex', flexDirection: 'column', flexShrink: 0, ...(isMobile ? { position: 'fixed', top: 0, left: sidebarOpen ? 0 : '-280px', height: '100vh', zIndex: 50, transition: 'left 0.25s ease', overflowY: 'auto' } : {}) }} className="no-print">
+      <aside aria-label="Main navigation" style={{ width: '260px', backgroundColor: '#0f172a', padding: '25px', color: '#ffffff', display: 'flex', flexDirection: 'column', flexShrink: 0, ...(isMobile ? { position: 'fixed', top: 0, left: sidebarOpen ? 0 : '-280px', height: '100vh', zIndex: 50, transition: 'left 0.25s ease', overflowY: 'auto' } : {}) }} className="no-print">
         <div style={{ marginBottom: '24px' }}>
           <Logo variant="dark" height={42} />
           <span style={{ fontSize: '11px', color: '#94a3b8', display: 'block', marginTop: '6px', fontWeight: 600, letterSpacing: '0.04em' }}>HQ CONTROL ROOM</span>
@@ -1635,13 +1637,13 @@ function OwnerDashboard() {
           );
         })()}
         <nav style={{ display: 'flex', flexDirection: 'column', gap: '8px', flexGrow: 1 }}>
-          {can('today') && <div onClick={() => handleNavClick('pending')} style={tabStyle('pending')}>🏠 {t('today')}</div>}
-          {can('dispatch') && <div onClick={() => handleNavClick('history')} style={tabStyle('history')}>📜 {t('dispatch')}</div>}
-          {can('finance') && <div onClick={() => handleNavClick('finance')} style={tabStyle('finance')}>📈 {t('finance')}</div>}
-          {can('shops') && <div onClick={() => handleNavClick('shops')} style={tabStyle('shops')}>🏪 {t('shops')}</div>}
-          {can('routes') && <div onClick={() => handleNavClick('routes')} style={tabStyle('routes')}>🗺️ {t('routes')}</div>}
+          {can('today') && <button type="button" onClick={() => handleNavClick('pending')} aria-current={activeTab === 'pending' ? 'page' : undefined} style={tabStyle('pending')}>🏠 {t('today')}</button>}
+          {can('dispatch') && <button type="button" onClick={() => handleNavClick('history')} aria-current={activeTab === 'history' ? 'page' : undefined} style={tabStyle('history')}>📜 {t('dispatch')}</button>}
+          {can('finance') && <button type="button" onClick={() => handleNavClick('finance')} aria-current={activeTab === 'finance' ? 'page' : undefined} style={tabStyle('finance')}>📈 {t('finance')}</button>}
+          {can('shops') && <button type="button" onClick={() => handleNavClick('shops')} aria-current={activeTab === 'shops' ? 'page' : undefined} style={tabStyle('shops')}>🏪 {t('shops')}</button>}
+          {can('routes') && <button type="button" onClick={() => handleNavClick('routes')} aria-current={activeTab === 'routes' ? 'page' : undefined} style={tabStyle('routes')}>🗺️ {t('routes')}</button>}
         </nav>
-        {can('settings') && <div onClick={() => handleNavClick('settings')} style={{ ...tabStyle('settings'), marginTop: '8px' }}>⚙️ {t('settings')}</div>}
+        {can('settings') && <button type="button" onClick={() => handleNavClick('settings')} aria-current={activeTab === 'settings' ? 'page' : undefined} style={{ ...tabStyle('settings'), marginTop: '8px' }}>⚙️ {t('settings')}</button>}
         <div style={{ borderTop: '1px solid #1e293b', paddingTop: '20px', marginTop: '20px' }}>
           <p style={{ margin: '0 0 4px', fontSize: '13px', fontWeight: 'bold', color: '#f8fafc' }}>{profile?.full_name || 'Owner'}</p>
           <p style={{ margin: '0 0 14px', fontSize: '11px', color: '#64748b' }}>{profile?.email}</p>
@@ -2020,7 +2022,7 @@ function OwnerDashboard() {
                                   <button
                                     onClick={() => {
                                       const amt = parseFloat(deliveryForm.amount);
-                                      if (isNaN(amt) || amt < 0) return alert('Enter a valid amount.');
+                                      if (isNaN(amt) || amt < 0) return notify('Enter a valid amount.');
                                       handleFinalizeDelivery(order.id, parseFloat(order.bill_amount), amt, deliveryForm.mode);
                                       setDeliveryForm(null);
                                     }}
@@ -2513,26 +2515,26 @@ function OwnerDashboard() {
                       <h3 style={{ margin: '0 0 6px 0', fontSize: '18px' }}>{t('add_new_shop')}</h3>
                       <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: '15px', flexWrap: 'wrap', alignItems: isMobile ? 'stretch' : 'flex-end', marginTop: '20px' }}>
                         <div style={{ flex: isMobile ? '1' : 'none' }}>
-                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>{t('shop_name')}</label>
-                          <input type="text" placeholder="e.g. Sri Murugan Stores" value={newShopName} onChange={(e) => setNewShopName(e.target.value)}
+                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-1">{t('shop_name')}</label>
+                          <input id="fld-dashboard-1" type="text" placeholder="e.g. Sri Murugan Stores" value={newShopName} onChange={(e) => setNewShopName(e.target.value)}
                             style={{ padding: '10px 14px', border: '1.5px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', width: isMobile ? '100%' : '250px', boxSizing: 'border-box' }} />
                         </div>
                         <div style={{ flex: isMobile ? '1' : 'none' }}>
-                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>{t('phone')}</label>
-                          <input type="tel" placeholder="9876543210" value={newShopPhone} onChange={(e) => setNewShopPhone(e.target.value)}
+                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-2">{t('phone')}</label>
+                          <input id="fld-dashboard-2" type="tel" placeholder="9876543210" value={newShopPhone} onChange={(e) => setNewShopPhone(e.target.value)}
                             style={{ padding: '10px 14px', border: '1.5px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', width: isMobile ? '100%' : '180px', boxSizing: 'border-box' }} />
                         </div>
                         <div style={{ flex: isMobile ? '1' : 'none' }}>
-                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>{t('address')}</label>
-                          <input type="text" placeholder="Street, Area, City" value={newShopAddress} onChange={(e) => setNewShopAddress(e.target.value)}
+                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-3">{t('address')}</label>
+                          <input id="fld-dashboard-3" type="text" placeholder="Street, Area, City" value={newShopAddress} onChange={(e) => setNewShopAddress(e.target.value)}
                             style={{ padding: '10px 14px', border: '1.5px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', width: isMobile ? '100%' : '260px', boxSizing: 'border-box' }} />
                         </div>
                         <button onClick={async () => {
-                          if (!newShopName.trim()) return alert('Enter shop name.');
+                          if (!newShopName.trim()) return notify('Enter shop name.');
                           setIsAddingShop(true);
                           const { error } = await supabase.from('shops').insert([{ name: newShopName.trim(), phone_number: newShopPhone.trim(), address: newShopAddress.trim() || null }]);
                           setIsAddingShop(false);
-                          if (error) alert('Failed: ' + error.message);
+                          if (error) notify('Failed: ' + error.message);
                           else { addToast(`✅ "${newShopName}" added!`); setNewShopName(''); setNewShopPhone(''); setNewShopAddress(''); loadShops(); }
                         }} disabled={isAddingShop}
                           style={{ padding: '10px 24px', backgroundColor: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', height: '41px' }}>
@@ -2579,14 +2581,14 @@ function OwnerDashboard() {
                               <button
                                 disabled={capturingGpsFor === shop.id}
                                 onClick={() => {
-                                  if (!navigator.geolocation) return alert('GPS not supported by this browser.');
+                                  if (!navigator.geolocation) return notify('GPS not supported by this browser.');
                                   setCapturingGpsFor(shop.id);
                                   navigator.geolocation.getCurrentPosition(
                                     (pos) => {
                                       setShopsList(shopsList.map(s => s.id === shop.id ? { ...s, latitude: pos.coords.latitude, longitude: pos.coords.longitude } : s));
                                       setCapturingGpsFor(null);
                                     },
-                                    () => { alert('Could not get location. Check browser permissions.'); setCapturingGpsFor(null); },
+                                    () => { notify('Could not get location. Check browser permissions.'); setCapturingGpsFor(null); },
                                     { enableHighAccuracy: true, timeout: 10000 }
                                   );
                                 }}
@@ -2630,15 +2632,15 @@ function OwnerDashboard() {
                                 const updatePayload = { name: shop.name, phone_number: shop.phone_number, address: shop.address || null, credit_limit: shop.credit_limit ?? 0, latitude: shop.latitude || null, longitude: shop.longitude || null };
                                 const { error: saveError } = await supabase.from('shops').update(updatePayload).eq('id', shop.id);
                                 if (saveError) {
-                                  alert('Save failed: ' + saveError.message);
+                                  notify('Save failed: ' + saveError.message);
                                 } else {
                                   addToast('✅ Shop saved!');
                                 }
                               }} style={{ padding: '6px 12px', backgroundColor: '#10b981', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer', fontSize: '12px' }}>Save</button>
                               <button onClick={async () => {
-                                if (!window.confirm(`Delete "${shop.name}"?`)) return;
+                                if (!(await confirmDialog(`Delete "${shop.name}"?`, { danger: true }))) return;
                                 const { error } = await supabase.from('shops').delete().eq('id', shop.id);
-                                if (error) alert('Failed.'); else loadShops();
+                                if (error) notify('Failed.'); else loadShops();
                               }} style={{ padding: '6px 12px', backgroundColor: '#dc2626', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer', fontSize: '12px' }}>Delete</button>
                             </td>
                           </tr>
@@ -2752,8 +2754,8 @@ function OwnerDashboard() {
                   {/* Add assignment */}
                   <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: '24px' }}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>Day</label>
-                      <select value={beatNewDay} onChange={e => setBeatNewDay(e.target.value)}
+                      <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-4">Day</label>
+                      <select id="fld-dashboard-4" value={beatNewDay} onChange={e => setBeatNewDay(e.target.value)}
                         style={{ padding: '9px 12px', border: '1.5px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', backgroundColor: '#ffffff' }}>
                         {['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map((d,i) => (
                           <option key={i} value={String(i)}>{d}</option>
@@ -2761,16 +2763,16 @@ function OwnerDashboard() {
                       </select>
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>Shop</label>
-                      <select value={beatNewShop} onChange={e => setBeatNewShop(e.target.value)}
+                      <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-5">Shop</label>
+                      <select id="fld-dashboard-5" value={beatNewShop} onChange={e => setBeatNewShop(e.target.value)}
                         style={{ padding: '9px 12px', border: '1.5px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', backgroundColor: '#ffffff', minWidth: '180px' }}>
                         <option value="">-- Select Shop --</option>
                         {shopsList.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </select>
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>Agent</label>
-                      <select value={beatNewAgent} onChange={e => setBeatNewAgent(e.target.value)}
+                      <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-6">Agent</label>
+                      <select id="fld-dashboard-6" value={beatNewAgent} onChange={e => setBeatNewAgent(e.target.value)}
                         style={{ padding: '9px 12px', border: '1.5px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', backgroundColor: '#ffffff', minWidth: '160px' }}>
                         <option value="">-- Select Agent --</option>
                         {activeAgents.map(a => <option key={a.id} value={a.name}>{a.name}</option>)}
@@ -2784,7 +2786,7 @@ function OwnerDashboard() {
                         day_of_week: parseInt(beatNewDay),
                       }], { onConflict: 'shop_id,day_of_week' });
                       setIsAddingBeat(false);
-                      if (error) alert('Failed: ' + error.message);
+                      if (error) notify('Failed: ' + error.message);
                       else { setBeatNewShop(''); setBeatNewAgent(''); loadBeatPlan(); }
                     }} style={{ padding: '9px 20px', backgroundColor: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', height: '40px' }}>
                       {isAddingBeat ? 'Saving...' : '➕ Assign'}
@@ -2836,8 +2838,8 @@ function OwnerDashboard() {
 
                     {/* Agent Selector */}
                     <div>
-                      <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', fontSize: '13px' }}>Select Agent</label>
-                      <select value={routeAgent} onChange={e => setRouteAgent(e.target.value)}
+                      <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', fontSize: '13px' }} htmlFor="fld-dashboard-7">Select Agent</label>
+                      <select id="fld-dashboard-7" value={routeAgent} onChange={e => setRouteAgent(e.target.value)}
                         style={{ width: '100%', padding: '10px 14px', border: '1.5px solid #cbd5e1', borderRadius: '8px', fontSize: '14px', backgroundColor: '#ffffff' }}>
                         <option value="">-- Select Agent --</option>
                         {activeAgents.map(a => <option key={a.id} value={a.name}>{a.name}</option>)}
@@ -2873,14 +2875,14 @@ function OwnerDashboard() {
                       {routeStartMode === 'custom' && (
                         <div style={{ display: 'flex', gap: '10px' }}>
                           <div style={{ flex: 1 }}>
-                            <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>Latitude</label>
-                            <input type="number" step="0.0001" placeholder="e.g. 9.9252" value={customStartLat}
+                            <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '4px' }} htmlFor="fld-dashboard-8">Latitude</label>
+                            <input id="fld-dashboard-8" type="number" step="0.0001" placeholder="e.g. 9.9252" value={customStartLat}
                               onChange={e => setCustomStartLat(e.target.value)}
                               style={{ width: '100%', padding: '10px', border: '1.5px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', boxSizing: 'border-box' }} />
                           </div>
                           <div style={{ flex: 1 }}>
-                            <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>Longitude</label>
-                            <input type="number" step="0.0001" placeholder="e.g. 78.1198" value={customStartLng}
+                            <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '4px' }} htmlFor="fld-dashboard-9">Longitude</label>
+                            <input id="fld-dashboard-9" type="number" step="0.0001" placeholder="e.g. 78.1198" value={customStartLng}
                               onChange={e => setCustomStartLng(e.target.value)}
                               style={{ width: '100%', padding: '10px', border: '1.5px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', boxSizing: 'border-box' }} />
                           </div>
@@ -3555,26 +3557,26 @@ function OwnerDashboard() {
                         const price = parseFloat(form.prodPrice.value) || 0;
                         const stock = parseInt(form.prodStock.value) || 0;
                         const threshold = parseInt(form.prodThreshold.value) || 10;
-                        if (!name) return alert('Enter product name.');
+                        if (!name) return notify('Enter product name.');
                         const { error } = await supabase.from('products').insert([{ id: crypto.randomUUID(), name, unit_price: price, inventory_stock: stock, low_stock_threshold: threshold, is_active: true }]);
-                        if (error) alert(`Error: ${error.message}`);
+                        if (error) notify(`Error: ${error.message}`);
                         else { addToast(`✅ "${name}" added!`); form.reset(); loadMasterProducts(); }
                       }} style={{ display: 'flex', flexWrap: 'wrap', gap: '15px', alignItems: 'flex-end', marginTop: '20px' }}>
                         <div style={{ flex: '1', minWidth: '200px' }}>
-                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>Product Name</label>
-                          <input type="text" name="prodName" placeholder="e.g. Premium Box" style={{ width: '100%', padding: '10px', border: '1px solid #cbd5e1', borderRadius: '6px', boxSizing: 'border-box' }} />
+                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-10">Product Name</label>
+                          <input id="fld-dashboard-10" type="text" name="prodName" placeholder="e.g. Premium Box" style={{ width: '100%', padding: '10px', border: '1px solid #cbd5e1', borderRadius: '6px', boxSizing: 'border-box' }} />
                         </div>
                         <div style={{ width: '130px' }}>
-                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>Price (₹)</label>
-                          <input type="number" name="prodPrice" placeholder="450" min="0" style={{ width: '100%', padding: '10px', border: '1px solid #cbd5e1', borderRadius: '6px', boxSizing: 'border-box' }} />
+                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-11">Price (₹)</label>
+                          <input id="fld-dashboard-11" type="number" name="prodPrice" placeholder="450" min="0" style={{ width: '100%', padding: '10px', border: '1px solid #cbd5e1', borderRadius: '6px', boxSizing: 'border-box' }} />
                         </div>
                         <div style={{ width: '130px' }}>
-                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>Stock</label>
-                          <input type="number" name="prodStock" placeholder="100" min="0" style={{ width: '100%', padding: '10px', border: '1px solid #cbd5e1', borderRadius: '6px', boxSizing: 'border-box' }} />
+                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-12">Stock</label>
+                          <input id="fld-dashboard-12" type="number" name="prodStock" placeholder="100" min="0" style={{ width: '100%', padding: '10px', border: '1px solid #cbd5e1', borderRadius: '6px', boxSizing: 'border-box' }} />
                         </div>
                         <div style={{ width: '130px' }}>
-                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>Alert below</label>
-                          <input type="number" name="prodThreshold" placeholder="10" min="0" defaultValue="10" style={{ width: '100%', padding: '10px', border: '1px solid #cbd5e1', borderRadius: '6px', boxSizing: 'border-box' }} />
+                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-13">Alert below</label>
+                          <input id="fld-dashboard-13" type="number" name="prodThreshold" placeholder="10" min="0" defaultValue="10" style={{ width: '100%', padding: '10px', border: '1px solid #cbd5e1', borderRadius: '6px', boxSizing: 'border-box' }} />
                         </div>
                         <button type="submit" style={{ padding: '12px 24px', backgroundColor: '#10b981', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', height: '41px' }}>📦 Add</button>
                       </form>
@@ -3619,12 +3621,12 @@ function OwnerDashboard() {
                             <td style={{ padding: '16px', display: 'flex', gap: '8px' }}>
                               <button onClick={async () => {
                                 const { error } = await supabase.from('products').update({ name: prod.name, unit_price: parseFloat(prod.unit_price) || 0, inventory_stock: parseInt(prod.inventory_stock) || 0, low_stock_threshold: parseInt(prod.low_stock_threshold) || 0 }).eq('id', prod.id);
-                                if (error) alert('Save failed: ' + error.message); else { addToast('✅ Product saved!'); loadMasterProducts(); }
+                                if (error) notify('Save failed: ' + error.message); else { addToast('✅ Product saved!'); loadMasterProducts(); }
                               }} style={{ padding: '8px 12px', backgroundColor: '#10b981', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer', fontSize: '12px' }}>Save</button>
                               <button onClick={async () => {
-                                if (window.confirm(`Remove "${prod.name}"?`)) {
+                                if (await confirmDialog(`Remove "${prod.name}"?`, { danger: true })) {
                                   const { error } = await supabase.from('products').update({ is_active: false }).eq('id', prod.id);
-                                  if (error) alert('Failed.'); else loadMasterProducts();
+                                  if (error) notify('Failed.'); else loadMasterProducts();
                                 }
                               }} style={{ padding: '8px 12px', backgroundColor: '#dc2626', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer', fontSize: '12px' }}>Remove</button>
                             </td>
@@ -3687,15 +3689,15 @@ function OwnerDashboard() {
                           </div>
 
                           <div>
-                            <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>Company Name</label>
-                            <input type="text" value={invoiceSettings.company_name || ''} onChange={(e) => setInvoiceSettings({ ...invoiceSettings, company_name: e.target.value })}
+                            <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-14">Company Name</label>
+                            <input id="fld-dashboard-14" type="text" value={invoiceSettings.company_name || ''} onChange={(e) => setInvoiceSettings({ ...invoiceSettings, company_name: e.target.value })}
                               placeholder="e.g. Sri Murugan Distributors"
                               style={{ width: '100%', padding: '10px 14px', border: '1.5px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', boxSizing: 'border-box' }} />
                           </div>
 
                           <div>
-                            <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>Address</label>
-                            <textarea value={invoiceSettings.address || ''} onChange={(e) => setInvoiceSettings({ ...invoiceSettings, address: e.target.value })}
+                            <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-15">Address</label>
+                            <textarea id="fld-dashboard-15" value={invoiceSettings.address || ''} onChange={(e) => setInvoiceSettings({ ...invoiceSettings, address: e.target.value })}
                               placeholder="e.g. 45, Main Road, Madurai - 625001, Tamil Nadu"
                               rows={2}
                               style={{ width: '100%', padding: '10px 14px', border: '1.5px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', boxSizing: 'border-box', resize: 'vertical', fontFamily: 'sans-serif' }} />
@@ -3703,22 +3705,22 @@ function OwnerDashboard() {
 
                           <div style={{ display: 'flex', gap: '16px' }}>
                             <div style={{ flex: 1 }}>
-                              <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>Phone Number</label>
-                              <input type="tel" value={invoiceSettings.phone || ''} onChange={(e) => setInvoiceSettings({ ...invoiceSettings, phone: e.target.value })}
+                              <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-16">Phone Number</label>
+                              <input id="fld-dashboard-16" type="tel" value={invoiceSettings.phone || ''} onChange={(e) => setInvoiceSettings({ ...invoiceSettings, phone: e.target.value })}
                                 placeholder="9876543210"
                                 style={{ width: '100%', padding: '10px 14px', border: '1.5px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', boxSizing: 'border-box' }} />
                             </div>
                             <div style={{ flex: 1 }}>
-                              <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>GST Number (optional)</label>
-                              <input type="text" value={invoiceSettings.gst_number || ''} onChange={(e) => setInvoiceSettings({ ...invoiceSettings, gst_number: e.target.value })}
+                              <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-17">GST Number (optional)</label>
+                              <input id="fld-dashboard-17" type="text" value={invoiceSettings.gst_number || ''} onChange={(e) => setInvoiceSettings({ ...invoiceSettings, gst_number: e.target.value })}
                                 placeholder="33XXXXX1234X1ZX"
                                 style={{ width: '100%', padding: '10px 14px', border: '1.5px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', boxSizing: 'border-box' }} />
                             </div>
                           </div>
 
                           <div>
-                            <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>UPI ID <span style={{ fontWeight: 'normal', color: '#64748b' }}>(for QR payments)</span></label>
-                            <input type="text" value={invoiceSettings.upi_id || ''} onChange={(e) => setInvoiceSettings({ ...invoiceSettings, upi_id: e.target.value })}
+                            <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-18">UPI ID <span style={{ fontWeight: 'normal', color: '#64748b' }}>(for QR payments)</span></label>
+                            <input id="fld-dashboard-18" type="text" value={invoiceSettings.upi_id || ''} onChange={(e) => setInvoiceSettings({ ...invoiceSettings, upi_id: e.target.value })}
                               placeholder="e.g. 9876543210@okicici or name@upi"
                               style={{ width: '100%', padding: '10px 14px', border: `1.5px solid ${invoiceSettings.upi_id ? '#16a34a' : '#cbd5e1'}`, borderRadius: '6px', fontSize: '14px', boxSizing: 'border-box' }} />
                             {invoiceSettings.upi_id && (
@@ -3780,8 +3782,8 @@ function OwnerDashboard() {
                       </p>
                       <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
                         <div style={{ flex: 1, minWidth: '240px' }}>
-                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>Send a test email to</label>
-                          <input
+                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-19">Send a test email to</label>
+                          <input id="fld-dashboard-19"
                             type="email"
                             placeholder="you@example.com"
                             value={smtpTestEmail}
@@ -3888,7 +3890,7 @@ function OwnerDashboard() {
 
           {/* ── AGENT PROFILE MODAL ── */}
           {selectedAgentProfile && (
-            <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div role="dialog" aria-modal="true" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <div style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '30px', width: '500px', maxHeight: '80vh', overflowY: 'auto', margin: '20px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                   <div>
@@ -4008,7 +4010,7 @@ function OwnerDashboard() {
 
           {/* Email Invoice Modal */}
           {emailModal && (
-            <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+            <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
               <div style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '30px', width: '100%', maxWidth: '440px', boxSizing: 'border-box' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                   <h2 style={{ margin: '0', fontSize: '18px' }}>📧 Email Invoice</h2>
@@ -4017,8 +4019,8 @@ function OwnerDashboard() {
                 <p style={{ margin: '0 0 20px', fontSize: '13px', color: '#64748b' }}>
                   Sending <strong>{emailModal.billNumber}</strong> for <strong>{emailModal.shopName}</strong>
                 </p>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>Recipient Email</label>
-                <input
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }} htmlFor="fld-dashboard-20">Recipient Email</label>
+                <input id="fld-dashboard-20"
                   type="email"
                   autoFocus
                   placeholder="shop@example.com"
@@ -4042,7 +4044,7 @@ function OwnerDashboard() {
 
           {/* Restock Modal */}
           {restockModal && (
-            <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+            <div role="dialog" aria-modal="true" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
               <div style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '28px', width: '100%', maxWidth: '380px', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
                   <div>
@@ -4055,8 +4057,8 @@ function OwnerDashboard() {
                   <span style={{ fontSize: '13px', color: '#64748b' }}>Current stock</span>
                   <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#dc2626' }}>{restockModal.currentStock} units</span>
                 </div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#374151', marginBottom: '8px' }}>Units to add</label>
-                <input
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#374151', marginBottom: '8px' }} htmlFor="fld-dashboard-21">Units to add</label>
+                <input id="fld-dashboard-21"
                   type="number"
                   min="1"
                   placeholder="e.g. 50"
@@ -4087,7 +4089,7 @@ function OwnerDashboard() {
 
           {/* Target Modal */}
           {targetModal && (
-            <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+            <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
               <div style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '28px', width: '100%', maxWidth: '400px', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                   <div>
@@ -4098,21 +4100,21 @@ function OwnerDashboard() {
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#475569', marginBottom: '6px' }}>Month</label>
-                    <input type="month" value={targetModal.month}
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#475569', marginBottom: '6px' }} htmlFor="fld-dashboard-22">Month</label>
+                    <input id="fld-dashboard-22" type="month" value={targetModal.month}
                       onChange={(e) => setTargetModal(prev => ({ ...prev, month: e.target.value }))}
                       style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }} />
                   </div>
                   <div>
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#475569', marginBottom: '6px' }}>Sales Target (₹)</label>
-                    <input type="number" min="0" placeholder="e.g. 100000"
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#475569', marginBottom: '6px' }} htmlFor="fld-dashboard-23">Sales Target (₹)</label>
+                    <input id="fld-dashboard-23" type="number" min="0" placeholder="e.g. 100000"
                       value={targetModal.salesTarget}
                       onChange={(e) => setTargetModal(prev => ({ ...prev, salesTarget: e.target.value }))}
                       style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }} />
                   </div>
                   <div>
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#475569', marginBottom: '6px' }}>Collection Target (₹)</label>
-                    <input type="number" min="0" placeholder="e.g. 80000"
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#475569', marginBottom: '6px' }} htmlFor="fld-dashboard-24">Collection Target (₹)</label>
+                    <input id="fld-dashboard-24" type="number" min="0" placeholder="e.g. 80000"
                       value={targetModal.collectionTarget}
                       onChange={(e) => setTargetModal(prev => ({ ...prev, collectionTarget: e.target.value }))}
                       style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }} />
@@ -4179,8 +4181,8 @@ function OwnerDashboard() {
                 <p style={{ margin: '0' }}><strong>Shop:</strong> {selectedOrder.shops?.name}</p>
               </div>
               <div style={{ marginBottom: '20px' }}>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px', color: '#475569' }}>Assign Agent</label>
-                <select value={selectedAgentForOrder} onChange={(e) => setSelectedAgentForOrder(e.target.value)}
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px', color: '#475569' }} htmlFor="fld-dashboard-25">Assign Agent</label>
+                <select id="fld-dashboard-25" value={selectedAgentForOrder} onChange={(e) => setSelectedAgentForOrder(e.target.value)}
                   style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px' }}>
                   <option value="">-- Select Agent --</option>
                   {activeAgents.map(agent => <option key={agent.id} value={agent.name}>{agent.name}</option>)}
@@ -4358,7 +4360,7 @@ function OwnerDashboard() {
           ].filter(({ tab }) => can(TAB_PERMISSION[tab] || tab)).map(({ tab, icon, label }) => {
             const isActive = activeTab === tab;
             return (
-              <button key={tab} onClick={() => handleNavClick(tab)} style={{ flex: 1, minHeight: '48px', boxSizing: 'border-box', padding: '6px 2px', border: 'none', background: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '3px', cursor: 'pointer', color: isActive ? '#38bdf8' : '#64748b', borderTop: `2px solid ${isActive ? '#38bdf8' : 'transparent'}`, transition: 'color 0.15s' }}>
+              <button key={tab} type="button" aria-label={label} aria-current={isActive ? 'page' : undefined} onClick={() => handleNavClick(tab)} style={{ flex: 1, minHeight: '48px', boxSizing: 'border-box', padding: '6px 2px', border: 'none', background: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '3px', cursor: 'pointer', color: isActive ? '#38bdf8' : '#64748b', borderTop: `2px solid ${isActive ? '#38bdf8' : 'transparent'}`, transition: 'color 0.15s' }}>
                 <span style={{ fontSize: isActive ? '19px' : '17px', lineHeight: 1, padding: '2px 10px', borderRadius: '10px', backgroundColor: isActive ? 'rgba(56,189,248,0.15)' : 'transparent', transition: 'all 0.15s' }}>{icon}</span>
                 <span style={{ fontSize: '10px', fontWeight: isActive ? '700' : '600', whiteSpace: 'nowrap' }}>{label}</span>
               </button>

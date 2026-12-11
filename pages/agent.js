@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useAuth, withAuth } from '../hooks/useAuth';
-import { checkCreditAvailable } from '../lib/credit';
 import { setCachedOpenBills, getCachedOpenBills, enqueueDeliveryAction, subscribeOutbox } from '../lib/offlineStore';
 import { startSyncEngine, isNetworkError } from '../lib/syncEngine';
 import Logo from '../components/Logo';
@@ -10,6 +9,7 @@ import TouchStepper from '../components/ui/TouchStepper';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { useLanguage } from '../lib/i18n';
 import InterVanTransferModal from '../components/van/InterVanTransferModal';
+import { notify } from '../lib/dialogs';
 
 function AgentPortal() {
   const { supabase, profile, signOut } = useAuth();
@@ -24,7 +24,6 @@ function AgentPortal() {
   }, [activeTab]);
 
   const [selectedEmployee, setSelectedEmployee] = useState('');
-  const [billNumber, setBillNumber] = useState('');
 
   const [shops, setShops] = useState([]);
   const [selectedShop, setSelectedShop] = useState('');
@@ -55,7 +54,7 @@ function AgentPortal() {
   const startVoiceSearch = () => {
     if (typeof window === 'undefined') return;
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) return alert('Voice recognition is not supported in this browser.');
+    if (!SpeechRecognition) return notify('Voice recognition is not supported in this browser.');
     
     try {
       const recognition = new SpeechRecognition();
@@ -191,12 +190,6 @@ function AgentPortal() {
     return `https://wa.me/${n}?text=${encodeURIComponent(message)}`;
   };
 
-  const generateFreshBillTag = () => {
-    const timestamp = Date.now().toString().slice(-6);
-    const randomSuffix = Math.floor(100 + Math.random() * 900);
-    setBillNumber(`ET-2026-${timestamp}-${randomSuffix}`);
-  };
-
   async function loadPeriodStats() {
     const agentName = profile?.full_name;
     if (!agentName) return;
@@ -262,11 +255,11 @@ function AgentPortal() {
         body: JSON.stringify({ agent_name: agentName, date: today }),
       });
       const json = await res.json();
-      if (!res.ok) return alert('Failed: ' + json.error);
+      if (!res.ok) return notify('Failed: ' + json.error);
       setTodayAttendance(json.data);
       addToast('✅ Attendance marked — Present today!');
     } catch (err) {
-      alert('Failed: ' + err.message);
+      notify('Failed: ' + err.message);
     } finally {
       setIsMarkingAttendance(false);
     }
@@ -304,13 +297,13 @@ function AgentPortal() {
           }),
         });
         const json = await res.json();
-        if (!res.ok) return alert('Check-in failed: ' + json.error);
+        if (!res.ok) return notify('Check-in failed: ' + json.error);
         addToast(`📍 Checked in at ${selectedDeliveryShop.name}`);
         setCheckInNote('');
         setCheckInOutcome('visited');
         loadTodayCheckIns();
       } catch (err) {
-        alert('Check-in failed: ' + err.message);
+        notify('Check-in failed: ' + err.message);
       } finally {
         setIsCheckingIn(false);
       }
@@ -346,8 +339,8 @@ function AgentPortal() {
   async function handleSubmitExpense(e) {
     e.preventDefault();
     const amt = parseFloat(expenseAmount);
-    if (isNaN(amt) || amt <= 0) return alert('Enter a valid amount.');
-    if (!expenseDate) return alert('Select an expense date.');
+    if (isNaN(amt) || amt <= 0) return notify('Enter a valid amount.');
+    if (!expenseDate) return notify('Select an expense date.');
     setIsSubmittingExpense(true);
     try {
       let receiptUrl = null;
@@ -377,7 +370,7 @@ function AgentPortal() {
       setReceiptPreview(null);
       loadMyExpenses();
     } catch (err) {
-      alert('Failed to submit: ' + err.message);
+      notify('Failed to submit: ' + err.message);
     } finally {
       setIsSubmittingExpense(false);
     }
@@ -443,7 +436,7 @@ function AgentPortal() {
     const agentName = profile?.full_name;
     if (!agentName) return;
     if (!navigator.geolocation) {
-      alert('GPS is not supported on this device/browser.');
+      notify('GPS is not supported on this device/browser.');
       return;
     }
     setIsLoadingRoute(true);
@@ -497,7 +490,7 @@ function AgentPortal() {
       setIsLoadingRoute(false);
     }, () => {
       setIsLoadingRoute(false);
-      alert('Could not get your location. Please allow GPS access.');
+      notify('Could not get your location. Please allow GPS access.');
     });
   }
 
@@ -529,11 +522,11 @@ function AgentPortal() {
         const prod = productCatalog.find(p => p.id === productId);
         return { agent_name: agentName, load_date: today, product_id: productId, product_name: prod?.name || productId, quantity_loaded: parseInt(qty) };
       });
-    if (rows.length === 0) return alert('Enter a quantity for at least one product.');
+    if (rows.length === 0) return notify('Enter a quantity for at least one product.');
     setIsSubmittingVanLoad(true);
     const { error } = await supabase.from('van_loads').upsert(rows, { onConflict: 'agent_name,load_date,product_id' });
     setIsSubmittingVanLoad(false);
-    if (error) return alert('Failed: ' + error.message);
+    if (error) return notify('Failed: ' + error.message);
     setShowVanLoadForm(false);
     setVanLoadDraft({});
     loadVanBalance();
@@ -611,7 +604,6 @@ function AgentPortal() {
   }
 
   useEffect(() => {
-    generateFreshBillTag();
     loadInitialData();
     if (profile?.role === 'agent' && profile?.full_name) {
       setSelectedEmployee(profile.full_name);
@@ -664,9 +656,9 @@ function AgentPortal() {
 
   const handleApplyLeave = async (e) => {
     e.preventDefault();
-    if (!leaveStartDate) return alert('Please select a start date.');
-    if (!leaveEndDate) return alert('Please select an end date.');
-    if (leaveEndDate < leaveStartDate) return alert('End date must be on or after start date.');
+    if (!leaveStartDate) return notify('Please select a start date.');
+    if (!leaveEndDate) return notify('Please select an end date.');
+    if (leaveEndDate < leaveStartDate) return notify('End date must be on or after start date.');
     setIsApplyingLeave(true);
     setLeaveMessage('');
 
@@ -897,7 +889,7 @@ function AgentPortal() {
       .from('transaction_items')
       .select('id, quantity, product_id, total_price, products(id, name, unit_price)')
       .eq('transaction_id', bill.id);
-    if (error || !items) return alert('Could not load bill items.');
+    if (error || !items) return notify('Could not load bill items.');
     // Credit must reflect what this shop was actually charged on the bill, not today's live MRP
     // (they can differ once a shop has a negotiated price, or if the MRP changed since the sale).
     setReturnItems(items.map(item => ({ ...item, returnQty: 0, soldPrice: item.quantity > 0 ? item.total_price / item.quantity : 0 })));
@@ -908,7 +900,7 @@ function AgentPortal() {
 
   const handleSubmitReturn = async () => {
     const toReturn = returnItems.filter(item => item.returnQty > 0);
-    if (toReturn.length === 0) return alert('Enter a return quantity for at least one item.');
+    if (toReturn.length === 0) return notify('Enter a return quantity for at least one item.');
     setIsSubmittingReturn(true);
     try {
       const totalCredit = toReturn.reduce(
@@ -970,7 +962,7 @@ function AgentPortal() {
       setReturnItems([]);
       loadMyReturnData();
     } catch (err) {
-      alert('Failed: ' + err.message);
+      notify('Failed: ' + err.message);
     } finally {
       setIsSubmittingReturn(false);
     }
@@ -980,8 +972,8 @@ function AgentPortal() {
     e.preventDefault();
     if (!matchedOrder) return;
     const newCashInput = parseFloat(amountReceived) || 0;
-    if (newCashInput <= 0) return alert('Please enter a valid amount.');
-    if (newCashInput > parseFloat(matchedOrder.pending_amount)) return alert(`Max: ₹${matchedOrder.pending_amount}`);
+    if (newCashInput <= 0) return notify('Please enter a valid amount.');
+    if (newCashInput > parseFloat(matchedOrder.pending_amount)) return notify(`Max: ₹${matchedOrder.pending_amount}`);
 
     setIsProcessingDelivery(true);
     const clientRef = crypto.randomUUID();
@@ -1009,7 +1001,7 @@ function AgentPortal() {
       });
     } catch (err) {
       if (!isNetworkError(err)) {
-        alert('Failed: ' + err.message);
+        notify('Failed: ' + err.message);
         setIsProcessingDelivery(false);
         return;
       }
@@ -1045,15 +1037,45 @@ function AgentPortal() {
     setIsProcessingDelivery(false);
   };
 
+  const orderErrorMessage = (err) => {
+    const m = err?.message || '';
+    if (m.includes('credit_limit_exceeded')) return 'Order blocked: this shop has reached its credit limit. Please collect payment before placing new orders.';
+    if (m.includes('invalid_price')) return 'Invalid price: each price must be greater than 0 and cannot exceed the MRP.';
+    if (m.includes('invalid_quantity')) return 'Invalid quantity: each quantity must be at least 1.';
+    if (m.includes('empty_order')) return 'Add at least one product to the order.';
+    if (m.includes('profile_not_found')) return 'Your profile could not be loaded. Please refresh and try again.';
+    return `Order failed: ${m}`;
+  };
+
+  // Legacy path used only until migration 021 is applied to the database.
+  const placeOrderLegacy = async (shopId, total, items, priceLocks) => {
+    const billNo = `ET-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+    const { data: txData, error: txErr } = await supabase.from('transactions')
+      .insert([{ bill_number: billNo, shop_id: shopId, employee_name: profile.full_name, status: 'draft', bill_amount: total }])
+      .select().single();
+    if (txErr) { notify(orderErrorMessage(txErr)); return null; }
+    const { error: itemsErr } = await supabase.from('transaction_items').insert(items.map(item => ({ transaction_id: txData.id, ...item })));
+    if (itemsErr) {
+      await supabase.from('transactions').delete().eq('id', txData.id);
+      notify(`Order failed: ${itemsErr.message}`);
+      return null;
+    }
+    if (priceLocks.length > 0) {
+      await supabase.from('shop_product_prices')
+        .upsert(priceLocks.map(lock => ({ shop_id: shopId, product_id: lock.product_id, price: lock.price })), { onConflict: 'shop_id,product_id' });
+    }
+    return billNo;
+  };
+
   const handleSubmitOrder = async (e) => {
     e.preventDefault();
-    if (!profile?.full_name) return alert('Your profile could not be loaded. Please refresh and try again.');
-    if (orderItems.some(item => !item.productId)) return alert('Please select a product for every row.');
+    if (!profile?.full_name) return notify('Your profile could not be loaded. Please refresh and try again.');
+    if (orderItems.some(item => !item.productId)) return notify('Please select a product for every row.');
     for (const item of orderItems) {
       const prod = productCatalog.find(p => p.id === item.productId);
       const price = item.price ?? prod?.unit_price ?? 0;
       if (!(price > 0) || (prod && price > prod.unit_price)) {
-        return alert(`Invalid price for ${prod?.name || 'a product'} — must be greater than 0 and cannot exceed the MRP.`);
+        return notify(`Invalid price for ${prod?.name || 'a product'} — must be greater than 0 and cannot exceed the MRP.`);
       }
     }
     setIsSubmitting(true);
@@ -1080,49 +1102,30 @@ function AgentPortal() {
         }
         return { product_id: item.productId, quantity: item.quantity, total_price: rowSum };
       });
-      // --- CREDIT LIMIT CHECK ---
-      const { data: shopCredit, error: creditFetchErr } = await supabase
-        .from('shops')
-        .select('credit_limit, name')
-        .eq('id', targetShopId)
-        .single();
-      if (creditFetchErr) throw new Error('Could not verify credit limit: ' + creditFetchErr.message);
-      const creditLimit = parseFloat(shopCredit?.credit_limit ?? 0);
-      if (creditLimit > 0) {
-        const { data: openTx, error: txFetchErr } = await supabase
-          .from('transactions')
-          .select('bill_amount')
-          .eq('shop_id', targetShopId)
-          .neq('status', 'delivered');
-        const creditUsed = (openTx || []).reduce((s, tx) => s + parseFloat(tx.bill_amount || 0), 0);
-        const available = Math.max(0, creditLimit - creditUsed);
-        if (creditUsed + cumulativeBillSum > creditLimit) {
-          const msg = `❌ Credit limit exceeded for ${shopCredit.name}.\n\nLimit: ₹${creditLimit.toLocaleString('en-IN')}\nAlready used: ₹${creditUsed.toLocaleString('en-IN')}\nThis order: ₹${cumulativeBillSum.toLocaleString('en-IN')}\nAvailable: ₹${available.toLocaleString('en-IN')}`;
-          alert(msg);
+      // Order rules (price cap, credit limit, bill numbering) are enforced in the database.
+      // place_order() inserts the bill, its items and price locks atomically.
+      const { data: placed, error: placeErr } = await supabase.rpc('place_order', {
+        p_shop_id: targetShopId,
+        p_items: orderItems.map(item => {
+          const prod = productCatalog.find(p => p.id === item.productId);
+          return { product_id: item.productId, quantity: item.quantity, price: item.price ?? prod?.unit_price ?? 0 };
+        }),
+      });
+      let placedBillNumber = placed?.bill_number;
+      if (placeErr) {
+        const missingFn = placeErr.code === 'PGRST202' || /place_order/.test(placeErr.message || '') && /could not find|does not exist/i.test(placeErr.message || '');
+        if (!missingFn) {
+          notify(orderErrorMessage(placeErr));
           setIsSubmitting(false);
           return;
         }
-      }
-      const { data: txData, error: txErr } = await supabase.from('transactions')
-        .insert([{ bill_number: billNumber, shop_id: targetShopId, employee_name: profile.full_name, status: 'draft', bill_amount: cumulativeBillSum }])
-        .select().single();
-      if (txErr) {
-        // Trigger fires 'credit_limit_exceeded'; human detail is in hint
-        const msg = txErr.message === 'credit_limit_exceeded'
-          ? 'Order blocked: Shop has reached its credit limit. Please collect payment before placing new orders.'
-          : `Order failed: ${txErr.message}`;
-        alert(msg);
-        setIsSubmitting(false);
-        return;
-      }
-      await supabase.from('transaction_items').insert(formulatedItems.map(item => ({ transaction_id: txData.id, ...item })));
-      if (newPriceLocks.length > 0) {
-        await supabase.from('shop_product_prices')
-          .upsert(newPriceLocks.map(lock => ({ shop_id: targetShopId, product_id: lock.product_id, price: lock.price })), { onConflict: 'shop_id,product_id' });
+        // Migration 021 not applied yet: fall back to the legacy client-side flow.
+        placedBillNumber = await placeOrderLegacy(targetShopId, cumulativeBillSum, formulatedItems, newPriceLocks);
+        if (!placedBillNumber) { setIsSubmitting(false); return; }
       }
       const shopName = isNewShop ? newShopName.trim() : (shops.find(s => s.id === targetShopId)?.name || '');
       setLastSubmittedOrder({
-        billNumber,
+        billNumber: placedBillNumber,
         shopName,
         total: cumulativeBillSum,
         items: formulatedItems.map(item => {
@@ -1136,8 +1139,8 @@ function AgentPortal() {
       setGpsCoordinates({ lat: null, lng: null }); setGpsStatus('Not Anchored');
       setIsNewShop(false); setSelectedShop(''); setSelectedShopData(null); setShopGpsStatus('');
       setShopCreditInfo(null); setShopLastOrder(null); setShopPriceOverrides({});
-      generateFreshBillTag(); loadInitialData();
-    } catch (err) { alert(err.message); }
+      loadInitialData();
+    } catch (err) { notify(err.message); }
     finally { setIsSubmitting(false); }
   };
 
@@ -1189,11 +1192,11 @@ function AgentPortal() {
 
         {/* Tabs */}
         <div style={{ display: 'flex', borderRadius: '8px', backgroundColor: '#f1f5f9', padding: '4px', marginBottom: '25px', gap: '2px' }}>
-          <button type="button" onClick={() => setActiveTab('booking')} style={tabStyle('booking')}>{t('book_order_tab')}</button>
-          <button type="button" onClick={() => setActiveTab('delivery')} style={tabStyle('delivery')}>{t('deliver_tab')}</button>
-          <button type="button" onClick={() => setActiveTab('returns')} style={tabStyle('returns')}>{t('returns_tab')}</button>
-          <button type="button" onClick={() => setActiveTab('expenses')} style={tabStyle('expenses')}>{t('expenses_tab')}</button>
-          <button type="button" onClick={() => setActiveTab('leave')} style={tabStyle('leave')}>{t('leave_tab')}</button>
+          <button type="button" onClick={() => setActiveTab('booking')} aria-current={activeTab === 'booking' ? 'page' : undefined} style={tabStyle('booking')}>{t('book_order_tab')}</button>
+          <button type="button" onClick={() => setActiveTab('delivery')} aria-current={activeTab === 'delivery' ? 'page' : undefined} style={tabStyle('delivery')}>{t('deliver_tab')}</button>
+          <button type="button" onClick={() => setActiveTab('returns')} aria-current={activeTab === 'returns' ? 'page' : undefined} style={tabStyle('returns')}>{t('returns_tab')}</button>
+          <button type="button" onClick={() => setActiveTab('expenses')} aria-current={activeTab === 'expenses' ? 'page' : undefined} style={tabStyle('expenses')}>{t('expenses_tab')}</button>
+          <button type="button" onClick={() => setActiveTab('leave')} aria-current={activeTab === 'leave' ? 'page' : undefined} style={tabStyle('leave')}>{t('leave_tab')}</button>
         </div>
 
         {/* ── PHASE 1: BOOK ORDER ── */}
@@ -1264,7 +1267,6 @@ function AgentPortal() {
                   {(() => { const hour = new Date().getHours(); return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'; })()}, {profile?.full_name?.split(' ')[0] || 'there'}
                 </p>
               </div>
-              <p style={{ margin: '4px 0 0 18px', fontSize: '12px', color: '#94a3b8' }}>{billNumber}</p>
             </div>
 
             <div style={{ marginBottom: '25px' }}>
@@ -1502,7 +1504,7 @@ function AgentPortal() {
               ].filter(l => l !== null).join('\n');
               const shareLink = `https://wa.me/?text=${encodeURIComponent(msg)}`;
               return (
-                <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+                <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
                   <div style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '20px', width: '100%', maxWidth: '420px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
                       <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 'bold', color: '#0f172a' }}>🌙 Day Summary</h3>
@@ -2011,13 +2013,13 @@ function AgentPortal() {
                 </div>
                 <hr style={{ border: '0', height: '1px', backgroundColor: '#bbf7d0', marginBottom: '16px' }} />
                 <div style={{ marginBottom: '15px' }}>
-                  <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#14532d', fontSize: '14px' }}>Amount Collected (₹)</label>
-                  <input type="number" min="1" placeholder="Enter amount" value={amountReceived} onChange={(e) => setAmountReceived(e.target.value)}
+                  <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#14532d', fontSize: '14px' }} htmlFor="fld-agent-1">Amount Collected (₹)</label>
+                  <input id="fld-agent-1" type="number" min="1" placeholder="Enter amount" value={amountReceived} onChange={(e) => setAmountReceived(e.target.value)}
                     style={{ width: '100%', padding: '12px', borderRadius: '6px', border: '1px solid #16a34a', fontSize: '16px', boxSizing: 'border-box', backgroundColor: '#ffffff', color: '#0f172a' }} />
                 </div>
                 <div style={{ marginBottom: '20px' }}>
-                  <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#14532d', fontSize: '14px' }}>Payment Mode</label>
-                  <select value={paymentMode} onChange={(e) => { setPaymentMode(e.target.value); setShowUpiQr(false); }}
+                  <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#14532d', fontSize: '14px' }} htmlFor="fld-agent-2">Payment Mode</label>
+                  <select id="fld-agent-2" value={paymentMode} onChange={(e) => { setPaymentMode(e.target.value); setShowUpiQr(false); }}
                     style={{ width: '100%', padding: '12px', borderRadius: '6px', border: '1px solid #16a34a', fontSize: '15px', backgroundColor: '#ffffff', color: '#0f172a' }}>
                     <option value="Cash">Cash</option>
                     <option value="UPI">UPI / GPay / PhonePe</option>
@@ -2224,20 +2226,20 @@ function AgentPortal() {
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div>
-                    <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', fontSize: '14px' }}>Amount (₹)</label>
-                    <input type="number" min="1" step="0.01" placeholder="0.00" value={expenseAmount} onChange={e => setExpenseAmount(e.target.value)}
+                    <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', fontSize: '14px' }} htmlFor="fld-agent-3">Amount (₹)</label>
+                    <input id="fld-agent-3" type="number" min="1" step="0.01" placeholder="0.00" value={expenseAmount} onChange={e => setExpenseAmount(e.target.value)}
                       style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '2px solid #cbd5e1', fontSize: '15px', boxSizing: 'border-box', color: '#0f172a' }} />
                   </div>
                   <div>
-                    <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', fontSize: '14px' }}>Date</label>
-                    <input type="date" value={expenseDate} onChange={e => setExpenseDate(e.target.value)}
+                    <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', fontSize: '14px' }} htmlFor="fld-agent-4">Date</label>
+                    <input id="fld-agent-4" type="date" value={expenseDate} onChange={e => setExpenseDate(e.target.value)}
                       max={new Date().toISOString().slice(0, 10)}
                       style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '2px solid #cbd5e1', fontSize: '15px', boxSizing: 'border-box', color: '#0f172a' }} />
                   </div>
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', fontSize: '14px' }}>Note (optional)</label>
-                  <input type="text" placeholder="e.g. Petrol for route, Client lunch" value={expenseNote} onChange={e => setExpenseNote(e.target.value)}
+                  <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', fontSize: '14px' }} htmlFor="fld-agent-5">Note (optional)</label>
+                  <input id="fld-agent-5" type="text" placeholder="e.g. Petrol for route, Client lunch" value={expenseNote} onChange={e => setExpenseNote(e.target.value)}
                     style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '2px solid #cbd5e1', fontSize: '15px', boxSizing: 'border-box', color: '#0f172a' }} />
                 </div>
                 <div>
@@ -2322,14 +2324,14 @@ function AgentPortal() {
               <form onSubmit={handleApplyLeave} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div style={{ display: 'flex', gap: '12px' }}>
                   <div style={{ flex: 1 }}>
-                    <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', fontSize: '14px' }}>From Date</label>
-                    <input type="date" value={leaveStartDate} onChange={(e) => { setLeaveStartDate(e.target.value); if (leaveEndDate && e.target.value > leaveEndDate) setLeaveEndDate(e.target.value); }}
+                    <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', fontSize: '14px' }} htmlFor="fld-agent-6">From Date</label>
+                    <input id="fld-agent-6" type="date" value={leaveStartDate} onChange={(e) => { setLeaveStartDate(e.target.value); if (leaveEndDate && e.target.value > leaveEndDate) setLeaveEndDate(e.target.value); }}
                       min={todayStr}
                       style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '2px solid #cbd5e1', fontSize: '15px', boxSizing: 'border-box', color: '#0f172a' }} />
                   </div>
                   <div style={{ flex: 1 }}>
-                    <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', fontSize: '14px' }}>To Date</label>
-                    <input type="date" value={leaveEndDate} onChange={(e) => setLeaveEndDate(e.target.value)}
+                    <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', fontSize: '14px' }} htmlFor="fld-agent-7">To Date</label>
+                    <input id="fld-agent-7" type="date" value={leaveEndDate} onChange={(e) => setLeaveEndDate(e.target.value)}
                       min={leaveStartDate || todayStr}
                       style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '2px solid #cbd5e1', fontSize: '15px', boxSizing: 'border-box', color: '#0f172a' }} />
                   </div>
@@ -2339,8 +2341,8 @@ function AgentPortal() {
                   return <p style={{ margin: '-4px 0 0', fontSize: '13px', color: '#7c3aed', fontWeight: '600' }}>{days} day{days > 1 ? 's' : ''} selected</p>;
                 })()}
                 <div>
-                  <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', fontSize: '14px' }}>Reason (optional)</label>
-                  <input type="text" placeholder="e.g. Personal work, Medical, Family function" value={leaveReason} onChange={(e) => setLeaveReason(e.target.value)}
+                  <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', fontSize: '14px' }} htmlFor="fld-agent-8">Reason (optional)</label>
+                  <input id="fld-agent-8" type="text" placeholder="e.g. Personal work, Medical, Family function" value={leaveReason} onChange={(e) => setLeaveReason(e.target.value)}
                     style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '2px solid #cbd5e1', fontSize: '15px', boxSizing: 'border-box', color: '#0f172a' }} />
                 </div>
                 <button type="submit" disabled={isApplyingLeave}
@@ -2423,7 +2425,7 @@ function AgentPortal() {
 
       {/* UPI QR Modal */}
       {showUpiQr && ownerUpiId && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.7)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+        <div role="dialog" aria-modal="true" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.7)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
           <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', padding: '28px 24px', width: '100%', maxWidth: '340px', textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,0.4)' }}>
             <div style={{ marginBottom: '16px' }}>
               <p style={{ margin: '0 0 4px', fontSize: '13px', color: '#64748b', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Scan to Pay</p>
@@ -2457,7 +2459,7 @@ function AgentPortal() {
 
       {/* Proof of Delivery (POD) Signature Modal */}
       {showSignatureModal && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.7)', zIndex: 350, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+        <div role="dialog" aria-modal="true" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.7)', zIndex: 350, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
           <SignaturePad
             onSave={(sigDataUrl) => {
               setPodSignatureUrl(sigDataUrl);
@@ -2513,7 +2515,7 @@ function AgentPortal() {
       )}
 
       {/* Mobile bottom nav */}
-      <nav style={{ position: 'fixed', bottom: 0, left: 0, right: 0, backgroundColor: '#ffffff', borderTop: '2px solid #f1f5f9', display: 'flex', zIndex: 100, paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <nav aria-label="Main navigation" style={{ position: 'fixed', bottom: 0, left: 0, right: 0, backgroundColor: '#ffffff', borderTop: '2px solid #f1f5f9', display: 'flex', zIndex: 100, paddingBottom: 'env(safe-area-inset-bottom)' }}>
         {[
           { tab: 'booking',  icon: '📝', label: t('book_order') },
           { tab: 'delivery', icon: '📦', label: t('deliver')    },
@@ -2521,7 +2523,7 @@ function AgentPortal() {
           { tab: 'expenses', icon: '💰', label: t('expenses')   },
           { tab: 'leave',    icon: '🏖️', label: t('leave')      },
         ].map(({ tab, icon, label }) => (
-          <button key={tab} type="button" onClick={() => setActiveTab(tab)} style={{ flex: 1, padding: '10px 4px', border: 'none', background: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px', cursor: 'pointer', color: activeTab === tab ? '#2563eb' : '#94a3b8', borderTop: `2px solid ${activeTab === tab ? '#2563eb' : 'transparent'}`, marginTop: '-2px' }}>
+          <button key={tab} type="button" aria-current={activeTab === tab ? 'page' : undefined} onClick={() => setActiveTab(tab)} style={{ flex: 1, padding: '10px 4px', border: 'none', background: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px', cursor: 'pointer', color: activeTab === tab ? '#2563eb' : '#94a3b8', borderTop: `2px solid ${activeTab === tab ? '#2563eb' : 'transparent'}`, marginTop: '-2px' }}>
             <span style={{ fontSize: '20px', lineHeight: 1 }}>{icon}</span>
             <span style={{ fontSize: '10px', fontWeight: 'bold' }}>{label}</span>
           </button>
