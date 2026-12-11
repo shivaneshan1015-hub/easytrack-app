@@ -15,8 +15,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      # Run next build directly: `npm run build` also applies DB migrations.
-      - run: npx next build
+      - run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder

@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "node scripts/run-migrations.js && next build",
+    "build": "next build",
+    "migrate": "node scripts/run-migrations.js",
     "start": "next start",
     "lint": "eslint"
   },
