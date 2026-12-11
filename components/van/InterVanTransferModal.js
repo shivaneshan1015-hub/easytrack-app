@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { notify } from '../../lib/dialogs';
 
 export default function InterVanTransferModal({
   supabase,
@@ -34,7 +35,7 @@ export default function InterVanTransferModal({
   async function handleSendTransfer(e) {
     e.preventDefault();
     if (!targetAgent || !selectedLoadId || !transferQty) {
-      return alert('Please select a target agent, product item, and transfer quantity.');
+      return notify('Please select a target agent, product item, and transfer quantity.');
     }
 
     const loadItem = vanLoads.find(v => v.id === selectedLoadId);
@@ -42,7 +43,7 @@ export default function InterVanTransferModal({
     const qty = parseInt(transferQty) || 0;
 
     if (qty <= 0 || qty > availableQty) {
-      return alert(`Enter a quantity between 1 and ${availableQty}.`);
+      return notify(`Enter a quantity between 1 and ${availableQty}.`);
     }
 
     setIsLoading(true);
@@ -65,7 +66,7 @@ export default function InterVanTransferModal({
       setTargetAgent('');
       onClose();
     } catch (err) {
-      alert('Transfer request failed: ' + err.message);
+      notify('Transfer request failed: ' + err.message);
     } finally {
       setIsLoading(false);
     }
@@ -109,7 +110,7 @@ export default function InterVanTransferModal({
       loadIncomingTransfers();
       onClose();
     } catch (err) {
-      alert('Error accepting transfer: ' + err.message);
+      notify('Error accepting transfer: ' + err.message);
     } finally {
       setIsLoading(false);
     }
@@ -153,8 +154,8 @@ export default function InterVanTransferModal({
         {/* Send Stock Transfer Form */}
         <form onSubmit={handleSendTransfer} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Transfer To Agent</label>
-            <select
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" htmlFor="fld-intervantransfermodal-1">Transfer To Agent</label>
+            <select id="fld-intervantransfermodal-1"
               value={targetAgent}
               onChange={(e) => setTargetAgent(e.target.value)}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
@@ -169,8 +170,8 @@ export default function InterVanTransferModal({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Select Item from Your Van</label>
-            <select
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" htmlFor="fld-intervantransfermodal-2">Select Item from Your Van</label>
+            <select id="fld-intervantransfermodal-2"
               value={selectedLoadId}
               onChange={(e) => setSelectedLoadId(e.target.value)}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
@@ -188,8 +189,8 @@ export default function InterVanTransferModal({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Quantity to Transfer</label>
-            <input
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" htmlFor="fld-intervantransfermodal-3">Quantity to Transfer</label>
+            <input id="fld-intervantransfermodal-3"
               type="number"
               min="1"
               placeholder="e.g. 15"

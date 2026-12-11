@@ -3,8 +3,10 @@
 //
 // Local usage:  node scripts/run-migrations.js "YOUR_DB_PASSWORD"
 //   Password: Supabase Dashboard -> Project Settings -> Database -> Database Password
-// CI/Vercel usage: set SUPABASE_DB_PASSWORD as an environment variable; this file is
-//   invoked automatically as part of `npm run build` (see package.json).
+// Or:           SUPABASE_DB_PASSWORD=... npm run migrate
+// Migrations are NOT run during `npm run build` (so deploys never depend on the database
+// being reachable). Run `npm run migrate` explicitly before/after deploying schema changes.
+// Optional overrides: SUPABASE_DB_HOST, SUPABASE_DB_USER.
 //
 // First run ever: no filename is yet recorded, so every existing file in migrations/
 // is "baselined" (recorded as already-applied, NOT re-executed) rather than replayed,
@@ -18,22 +20,18 @@ const path = require('path');
 const password = process.argv[2] || process.env.SUPABASE_DB_PASSWORD;
 
 if (!password) {
-  if (process.env.VERCEL) {
-    console.error('SUPABASE_DB_PASSWORD is not set in the Vercel environment — cannot run migrations. Add it under Project Settings -> Environment Variables.');
-    process.exit(1);
-  }
-  console.log('No DB password provided (arg or SUPABASE_DB_PASSWORD env var) — skipping migrations for this local build.');
-  console.log('Usage: node scripts/run-migrations.js "YOUR_DB_PASSWORD"');
-  process.exit(0);
+  console.error('No DB password provided (arg or SUPABASE_DB_PASSWORD env var).');
+  console.error('Usage: npm run migrate -- "YOUR_DB_PASSWORD"');
+  process.exit(1);
 }
 
 const MIGRATIONS_DIR = path.join(__dirname, '..', 'migrations');
 
 const client = new Client({
-  host: 'aws-1-ap-south-1.pooler.supabase.com',
+  host: process.env.SUPABASE_DB_HOST || 'aws-1-ap-south-1.pooler.supabase.com',
   port: 5432,
   database: 'postgres',
-  user: 'postgres.drfmdjmdtjhgayjeshvq',
+  user: process.env.SUPABASE_DB_USER || 'postgres.drfmdjmdtjhgayjeshvq',
   password,
   ssl: { rejectUnauthorized: false },
 });

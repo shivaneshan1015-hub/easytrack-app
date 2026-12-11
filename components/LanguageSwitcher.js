@@ -21,6 +21,7 @@ export default function LanguageSwitcher({ style = {} }) {
           <button
             key={opt.code}
             type="button"
+            aria-pressed={isActive}
             onClick={() => changeLanguage(opt.code)}
             style={{
               padding: '4px 10px',

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getOutbox, subscribeOutbox } from '../../lib/offlineStore';
+import { subscribeOutbox, retryFailedOutbox, discardFailedOutbox } from '../../lib/offlineStore';
 import { trySyncNow } from '../../lib/syncEngine';
 
 /**
@@ -8,6 +8,7 @@ import { trySyncNow } from '../../lib/syncEngine';
 export default function OfflineSyncWidget({ supabase }) {
   const [isOnline, setIsOnline] = useState(true);
   const [outboxCount, setOutboxCount] = useState(0);
+  const [failedItems, setFailedItems] = useState([]);
   const [isSyncing, setIsSyncing] = useState(false);
 
   useEffect(() => {
@@ -22,7 +23,9 @@ export default function OfflineSyncWidget({ supabase }) {
     window.addEventListener('offline', handleOffline);
 
     const unsubscribe = subscribeOutbox((items) => {
-      setOutboxCount(items ? items.length : 0);
+      const list = items || [];
+      setOutboxCount(list.filter((i) => i.status !== 'failed').length);
+      setFailedItems(list.filter((i) => i.status === 'failed'));
     });
 
     return () => {
@@ -45,7 +48,7 @@ export default function OfflineSyncWidget({ supabase }) {
   };
 
   // Only render floating widget if offline OR there are items waiting in the outbox
-  if (isOnline && outboxCount === 0) return null;
+  if (isOnline && outboxCount === 0 && failedItems.length === 0) return null;
 
   return (
     <div
@@ -92,6 +95,19 @@ export default function OfflineSyncWidget({ supabase }) {
         >
           {outboxCount} pending
         </span>
+      )}
+
+      {failedItems.length > 0 && (
+        <span role="alert" style={{ backgroundColor: '#7f1d1d', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', color: '#fecaca' }} title={failedItems.map((i) => `${i.label || i.type}: ${i.lastError}`).join('\n')}>
+          {failedItems.length} failed
+        </span>
+      )}
+
+      {failedItems.length > 0 && (
+        <>
+          <button type="button" onClick={() => retryFailedOutbox().then(handleManualSync)} style={{ backgroundColor: '#f59e0b', color: '#0f172a', border: 'none', borderRadius: '6px', padding: '4px 10px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Retry</button>
+          <button type="button" onClick={() => discardFailedOutbox()} style={{ backgroundColor: 'transparent', color: '#fca5a5', border: '1px solid #7f1d1d', borderRadius: '6px', padding: '4px 10px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Discard</button>
+        </>
       )}
 
       {isOnline && outboxCount > 0 && (
