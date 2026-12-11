@@ -65,9 +65,15 @@ CREATE TRIGGER trg_enforce_item_price_cap
   FOR EACH ROW
   EXECUTE FUNCTION enforce_item_price_cap();
 
--- 3. Atomic order placement -------------------------------------------------
+-- 3. Atomic, idempotent order placement ------------------------------------
 -- p_items: [{ "product_id": "<uuid>", "quantity": 2, "price": 45.5 }, ...]
-CREATE OR REPLACE FUNCTION place_order(p_shop_id UUID, p_items JSONB)
+-- p_client_ref: optional idempotency key (used by the offline queue) - replaying the
+-- same key returns the original order instead of creating a duplicate.
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS client_ref TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_client_ref
+  ON transactions (client_ref) WHERE client_ref IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION place_order(p_shop_id UUID, p_items JSONB, p_client_ref TEXT DEFAULT NULL)
 RETURNS JSONB
 LANGUAGE plpgsql
 AS $$
@@ -81,7 +87,16 @@ DECLARE
   v_price     NUMERIC;
   v_mrp       NUMERIC;
   v_pid       UUID;
+  v_existing  RECORD;
 BEGIN
+  IF p_client_ref IS NOT NULL THEN
+    SELECT id, bill_number, bill_amount INTO v_existing FROM transactions WHERE client_ref = p_client_ref;
+    IF FOUND THEN
+      RETURN jsonb_build_object('id', v_existing.id, 'bill_number', v_existing.bill_number,
+                                'bill_amount', v_existing.bill_amount, 'duplicate', true);
+    END IF;
+  END IF;
+
   SELECT full_name INTO v_employee FROM profiles WHERE id = auth.uid();
   IF v_employee IS NULL THEN
     RAISE EXCEPTION 'profile_not_found';
@@ -107,8 +122,8 @@ BEGIN
   v_bill_no := next_bill_number();
 
   -- Credit limit is enforced by the trg_enforce_credit_limit trigger on this insert
-  INSERT INTO transactions (bill_number, shop_id, employee_name, status, bill_amount)
-  VALUES (v_bill_no, p_shop_id, v_employee, 'draft', v_total)
+  INSERT INTO transactions (bill_number, shop_id, employee_name, status, bill_amount, client_ref)
+  VALUES (v_bill_no, p_shop_id, v_employee, 'draft', v_total, p_client_ref)
   RETURNING id INTO v_tx_id;
 
   INSERT INTO transaction_items (transaction_id, product_id, quantity, total_price)
@@ -128,4 +143,4 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION place_order(UUID, JSONB) TO authenticated;
+GRANT EXECUTE ON FUNCTION place_order(UUID, JSONB, TEXT) TO authenticated;

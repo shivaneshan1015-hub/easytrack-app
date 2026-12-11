@@ -29,6 +29,12 @@ export default async function handler(req, res) {
 
   const { date } = req.body;
   if (!agent_name || !date) return res.status(400).json({ error: 'agent_name and date are required' });
+  // Offline-queued marks may be a little old, but never future-dated or arbitrary.
+  const d = new Date(`${date}T00:00:00Z`);
+  const ageDays = (Date.now() - d.getTime()) / 86400000;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(d.getTime()) || ageDays < -1 || ageDays > 7) {
+    return res.status(400).json({ error: 'Invalid date' });
+  }
 
   const { data, error } = await serviceClient
     .from('attendance')
@@ -36,6 +42,6 @@ export default async function handler(req, res) {
     .select()
     .single();
 
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return res.status(500).json({ error: 'Could not mark attendance' });
   return res.status(200).json({ data });
 }

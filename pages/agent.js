@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth, withAuth } from '../hooks/useAuth';
-import { setCachedOpenBills, getCachedOpenBills, enqueueDeliveryAction, subscribeOutbox } from '../lib/offlineStore';
+import { setCachedOpenBills, getCachedOpenBills, enqueueDeliveryAction, enqueueAction, subscribeOutbox } from '../lib/offlineStore';
 import { startSyncEngine, isNetworkError } from '../lib/syncEngine';
 import Logo from '../components/Logo';
 import OfflineSyncWidget from '../components/ui/OfflineSyncWidget';
@@ -249,6 +249,7 @@ function AgentPortal() {
     const today = new Date().toISOString().slice(0, 10);
     try {
       const { data: { session } } = await supabase.auth.getSession();
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new TypeError('offline');
       const res = await fetch('/api/agent/mark-present', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token}` },
@@ -259,7 +260,13 @@ function AgentPortal() {
       setTodayAttendance(json.data);
       addToast('✅ Attendance marked — Present today!');
     } catch (err) {
-      notify('Failed: ' + err.message);
+      if (isNetworkError(err)) {
+        await enqueueAction({ clientRef: crypto.randomUUID(), type: 'attendance', date: today, label: 'Attendance' });
+        setTodayAttendance({ agent_name: agentName, date: today, marked_at: new Date().toISOString(), pendingSync: true });
+        addToast('⏳ Saved offline — attendance will sync when back online');
+      } else {
+        notify('Failed: ' + err.message);
+      }
     } finally {
       setIsMarkingAttendance(false);
     }
@@ -282,6 +289,15 @@ function AgentPortal() {
     setIsCheckingIn(true);
     const doInsert = async (lat, lng) => {
       try {
+        const checkInPayload = {
+          shop_id: selectedDeliveryShop.id,
+          shop_name: selectedDeliveryShop.name,
+          outcome: checkInOutcome,
+          note: checkInNote.trim() || null,
+          latitude: lat || null,
+          longitude: lng || null,
+        };
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new TypeError('offline');
         const { data: { session } } = await supabase.auth.getSession();
         const res = await fetch('/api/agent/check-in', {
           method: 'POST',
@@ -303,7 +319,20 @@ function AgentPortal() {
         setCheckInOutcome('visited');
         loadTodayCheckIns();
       } catch (err) {
-        notify('Check-in failed: ' + err.message);
+        if (isNetworkError(err)) {
+          await enqueueAction({
+            clientRef: crypto.randomUUID(), type: 'check_in', label: `Check-in · ${selectedDeliveryShop.name}`,
+            payload: {
+              shop_id: selectedDeliveryShop.id, shop_name: selectedDeliveryShop.name, outcome: checkInOutcome,
+              note: checkInNote.trim() || null, latitude: lat || null, longitude: lng || null,
+            },
+          });
+          addToast(`⏳ Saved offline — check-in at ${selectedDeliveryShop.name} will sync later`);
+          setCheckInNote('');
+          setCheckInOutcome('visited');
+        } else {
+          notify('Check-in failed: ' + err.message);
+        }
       } finally {
         setIsCheckingIn(false);
       }
@@ -343,23 +372,42 @@ function AgentPortal() {
     if (!expenseDate) return notify('Select an expense date.');
     setIsSubmittingExpense(true);
     try {
-      let receiptUrl = null;
-      if (receiptFile) {
-        const fileName = `receipt-${profile?.id}-${Date.now()}.${receiptFile.name.split('.').pop()}`;
-        const { error: upErr } = await supabase.storage.from('expense-receipts').upload(fileName, receiptFile);
-        if (upErr) throw upErr;
-        const { data: urlData } = supabase.storage.from('expense-receipts').getPublicUrl(fileName);
-        receiptUrl = urlData.publicUrl;
-      }
-      const { error } = await supabase.from('agent_expenses').insert([{
+      const clientRef = crypto.randomUUID();
+      const expenseRow = {
         agent_name: profile?.full_name || selectedEmployee,
         category: expenseCategory,
         amount: amt,
         note: expenseNote.trim() || null,
         expense_date: expenseDate,
         status: 'pending',
-        receipt_url: receiptUrl,
-      }]);
+      };
+      let error = null;
+      try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new TypeError('offline');
+        let receiptUrl = null;
+        if (receiptFile) {
+          const fileName = `receipt-${profile?.id}-${clientRef}.${receiptFile.name.split('.').pop()}`;
+          const { error: upErr } = await supabase.storage.from('expense-receipts').upload(fileName, receiptFile, { upsert: true });
+          if (upErr) throw upErr;
+          const { data: urlData } = supabase.storage.from('expense-receipts').getPublicUrl(fileName);
+          receiptUrl = urlData.publicUrl;
+        }
+        ({ error } = await supabase.from('agent_expenses').insert([{ ...expenseRow, receipt_url: receiptUrl, client_ref: clientRef }]));
+        if (error && /client_ref/.test(error.message || '')) {
+          ({ error } = await supabase.from('agent_expenses').insert([{ ...expenseRow, receipt_url: receiptUrl }]));
+        }
+        if (error && isNetworkError(error)) throw error;
+      } catch (netErr) {
+        if (!isNetworkError(netErr)) throw netErr;
+        await enqueueAction({
+          clientRef, type: 'expense', label: `Expense · ₹${amt}`, userId: profile?.id,
+          payload: expenseRow, receiptBlob: receiptFile || null, receiptName: receiptFile?.name || null,
+        });
+        addToast('⏳ Saved offline — expense will sync when back online');
+        setExpenseAmount(''); setExpenseNote(''); setExpenseDate(''); setExpenseCategory('Fuel');
+        setReceiptFile(null); setReceiptPreview(null);
+        return;
+      }
       if (error) throw error;
       addToast(`✅ Expense submitted — ₹${amt.toLocaleString('en-IN')} (${expenseCategory})`);
       setExpenseAmount('');
@@ -566,8 +614,17 @@ function AgentPortal() {
         if (cached?.shops) setShops(cached.shops);
       } catch (_) {}
     }
-    const { data: prodData } = await supabase.from('products').select('id, name, unit_price, inventory_stock').eq('is_active', true);
-    if (prodData) setProductCatalog(prodData);
+    const { data: prodData, error: prodErr } = await supabase.from('products').select('id, name, unit_price, inventory_stock').eq('is_active', true);
+    if (prodData) {
+      setProductCatalog(prodData);
+      try { localStorage.setItem('et_products_cache_v1', JSON.stringify({ products: prodData, cachedAt: Date.now() })); } catch (_) {}
+    } else if (prodErr) {
+      // Offline: reuse the last catalogue so orders can still be booked and queued.
+      try {
+        const cached = JSON.parse(localStorage.getItem('et_products_cache_v1') || 'null');
+        if (cached?.products) setProductCatalog(cached.products);
+      } catch (_) {}
+    }
     try {
       const res = await fetch('/api/settings/public');
       if (res.ok) {
@@ -619,9 +676,6 @@ function AgentPortal() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const unsubscribe = subscribeOutbox(setOutboxItems);
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js', { scope: '/agent' }).catch(() => {});
-    }
     const stopSyncEngine = startSyncEngine(supabase);
     return () => {
       unsubscribe();
@@ -1081,7 +1135,9 @@ function AgentPortal() {
     setIsSubmitting(true);
     let targetShopId = selectedShop;
     try {
+      const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
       if (isNewShop) {
+        if (offlineNow) throw new Error('You are offline. New shops can only be created online — pick an existing shop to queue this order.');
         if (!newShopName.trim()) throw new Error('Please enter a shop name.');
         const { data: shopData, error: shopErr } = await supabase.from('shops')
           .insert([{ name: newShopName.trim(), phone_number: whatsappNumber, latitude: gpsCoordinates.lat, longitude: gpsCoordinates.lng }])
@@ -1104,24 +1160,39 @@ function AgentPortal() {
       });
       // Order rules (price cap, credit limit, bill numbering) are enforced in the database.
       // place_order() inserts the bill, its items and price locks atomically.
-      const { data: placed, error: placeErr } = await supabase.rpc('place_order', {
-        p_shop_id: targetShopId,
-        p_items: orderItems.map(item => {
-          const prod = productCatalog.find(p => p.id === item.productId);
-          return { product_id: item.productId, quantity: item.quantity, price: item.price ?? prod?.unit_price ?? 0 };
-        }),
+      const orderClientRef = crypto.randomUUID();
+      const orderPayload = orderItems.map(item => {
+        const prod = productCatalog.find(p => p.id === item.productId);
+        return { product_id: item.productId, quantity: item.quantity, price: item.price ?? prod?.unit_price ?? 0 };
       });
-      let placedBillNumber = placed?.bill_number;
+      let placedBillNumber;
+      let placeErr = null;
+      if (offlineNow) {
+        placeErr = new TypeError('offline');
+      } else {
+        const res = await supabase.rpc('place_order', { p_shop_id: targetShopId, p_items: orderPayload, p_client_ref: orderClientRef });
+        placeErr = res.error;
+        placedBillNumber = res.data?.bill_number;
+      }
       if (placeErr) {
-        const missingFn = placeErr.code === 'PGRST202' || /place_order/.test(placeErr.message || '') && /could not find|does not exist/i.test(placeErr.message || '');
-        if (!missingFn) {
-          notify(orderErrorMessage(placeErr));
-          setIsSubmitting(false);
-          return;
+        if (isNetworkError(placeErr)) {
+          // No signal: queue the order. The server applies the price cap, credit limit and bill
+          // numbering when it syncs, and the client_ref makes a replay safe from duplicates.
+          const queuedShopName = shops.find(s => s.id === targetShopId)?.name || '';
+          await enqueueAction({ clientRef: orderClientRef, type: 'place_order', shopId: targetShopId, items: orderPayload, label: `Order · ${queuedShopName}` });
+          placedBillNumber = 'Pending sync';
+          addToast('⏳ Order saved offline — it will be placed when you are back online');
+        } else {
+          const missingFn = placeErr.code === 'PGRST202' || (/place_order/.test(placeErr.message || '') && /could not find|does not exist/i.test(placeErr.message || ''));
+          if (!missingFn) {
+            notify(orderErrorMessage(placeErr));
+            setIsSubmitting(false);
+            return;
+          }
+          // Migration 021 not applied yet: fall back to the legacy client-side flow.
+          placedBillNumber = await placeOrderLegacy(targetShopId, cumulativeBillSum, formulatedItems, newPriceLocks);
+          if (!placedBillNumber) { setIsSubmitting(false); return; }
         }
-        // Migration 021 not applied yet: fall back to the legacy client-side flow.
-        placedBillNumber = await placeOrderLegacy(targetShopId, cumulativeBillSum, formulatedItems, newPriceLocks);
-        if (!placedBillNumber) { setIsSubmitting(false); return; }
       }
       const shopName = isNewShop ? newShopName.trim() : (shops.find(s => s.id === targetShopId)?.name || '');
       setLastSubmittedOrder({
